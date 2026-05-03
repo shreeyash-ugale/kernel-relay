@@ -1,0 +1,7 @@
+bin/
+build/
+reports/
+vendor/
+*.exe
+*.test
+.DS_Store
