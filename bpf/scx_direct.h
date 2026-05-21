@@ -1,9 +1,6 @@
 #ifndef SCX_DIRECT_H
 #define SCX_DIRECT_H
 
-#include <linux/bpf.h>
-#include <linux/types.h>
-
 #define SCX_DIRECT_HINT_TTL_NS 2000000ULL
 #define SCX_DIRECT_MAX_EVENTS 4096
 
