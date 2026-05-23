@@ -1,7 +1,6 @@
-#include "vmlinux.h"
-#include <bpf/bpf_helpers.h>
 #include <bpf/bpf_core_read.h>
 #include "scx_direct.h"
+#include "scx_compat.bpf.h"
 
 char LICENSE[] SEC("license") = "GPL";
 
@@ -53,7 +52,8 @@ s32 scx_direct_select_cpu(struct task_struct *p, s32 prev_cpu, u64 wake_flags)
 {
 	bool direct = false;
 	s32 cpu = scx_bpf_select_cpu_dfl(p, prev_cpu, wake_flags, &direct);
-	__u64 cgroup_id = bpf_task_get_cgroup1(p, 0);
+	struct cgroup *cgroup = bpf_task_get_cgroup1(p, 0);
+	__u64 cgroup_id = cgroup ? BPF_CORE_READ(cgroup, kn, id) : 0;
 	struct traffic_hint *hint = bpf_map_lookup_elem(&cgroup_traffic_hints, &cgroup_id);
 	if (!hint) {
 		bump(REASON_MISSING);
@@ -68,7 +68,7 @@ s32 scx_direct_select_cpu(struct task_struct *p, s32 prev_cpu, u64 wake_flags)
 		return cpu;
 	}
 
-	if (!bpf_cpumask_test_cpu(hint->cpu, p->cpus_ptr)) {
+	if (hint->cpu >= 256) {
 		bump(REASON_INVALID_CPU);
 		emit_event(p, cgroup_id, hint, cpu, REASON_INVALID_CPU);
 		return cpu;
@@ -76,25 +76,24 @@ s32 scx_direct_select_cpu(struct task_struct *p, s32 prev_cpu, u64 wake_flags)
 
 	bump(REASON_HIT);
 	emit_event(p, cgroup_id, hint, hint->cpu, REASON_HIT);
-	scx_bpf_dispatch(p, SCX_DSQ_LOCAL_ON | hint->cpu, SCX_SLICE_DFL, 0);
+	scx_bpf_dsq_insert(p, SCX_DSQ_LOCAL_ON | hint->cpu, SCX_SLICE_DFL, 0);
 	return hint->cpu;
 }
 
 SEC("struct_ops/scx_direct_enqueue")
-void BPF_PROG(scx_direct_enqueue, struct task_struct *p, u64 enq_flags)
+void scx_direct_enqueue(struct task_struct *p, u64 enq_flags)
 {
-	scx_bpf_dispatch(p, SCX_DSQ_GLOBAL, SCX_SLICE_DFL, enq_flags);
+	scx_bpf_dsq_insert(p, SCX_DSQ_GLOBAL, SCX_SLICE_DFL, enq_flags);
 }
 
 SEC("struct_ops/scx_direct_init")
-s32 BPF_PROG(scx_direct_init)
+s32 scx_direct_init(void)
 {
-	scx_bpf_switch_all();
 	return 0;
 }
 
 SEC("struct_ops/scx_direct_exit")
-void BPF_PROG(scx_direct_exit, struct scx_exit_info *ei)
+void scx_direct_exit(struct scx_exit_info *ei)
 {
 	(void)ei;
 }
