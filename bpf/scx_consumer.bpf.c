@@ -1,6 +1,5 @@
-#include <bpf/bpf_core_read.h>
-#include "scx_direct.h"
 #include "scx_compat.bpf.h"
+#include "scx_direct.h"
 
 char LICENSE[] SEC("license") = "GPL";
 
