@@ -46,8 +46,8 @@ static __always_inline void emit_event(struct task_struct *p, __u64 cgroup_id,
 	bpf_ringbuf_submit(event, 0);
 }
 
-SEC("struct_ops/scx_direct_select_cpu")
-s32 scx_direct_select_cpu(struct task_struct *p, s32 prev_cpu, u64 wake_flags)
+s32 BPF_STRUCT_OPS(scx_direct_select_cpu, struct task_struct *p, s32 prev_cpu,
+			   u64 wake_flags)
 {
 	bool direct = false;
 	s32 cpu = scx_bpf_select_cpu_dfl(p, prev_cpu, wake_flags, &direct);
@@ -79,20 +79,17 @@ s32 scx_direct_select_cpu(struct task_struct *p, s32 prev_cpu, u64 wake_flags)
 	return hint->cpu;
 }
 
-SEC("struct_ops/scx_direct_enqueue")
-void scx_direct_enqueue(struct task_struct *p, u64 enq_flags)
+void BPF_STRUCT_OPS(scx_direct_enqueue, struct task_struct *p, u64 enq_flags)
 {
 	scx_bpf_dsq_insert(p, SCX_DSQ_GLOBAL, SCX_SLICE_DFL, enq_flags);
 }
 
-SEC("struct_ops/scx_direct_init")
-s32 scx_direct_init(void)
+s32 BPF_STRUCT_OPS(scx_direct_init)
 {
 	return 0;
 }
 
-SEC("struct_ops/scx_direct_exit")
-void scx_direct_exit(struct scx_exit_info *ei)
+void BPF_STRUCT_OPS(scx_direct_exit, struct scx_exit_info *ei)
 {
 	(void)ei;
 }
