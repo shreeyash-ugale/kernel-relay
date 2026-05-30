@@ -1,11 +1,12 @@
 package k8s
 
 import (
-	"bufio"
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -26,9 +27,7 @@ func (r CgroupResolver) ResolveCgroupID(ctx context.Context, podUID string) (uin
 			return nil
 		}
 		if strings.Contains(strings.ToLower(filepath.Base(path)), normalized) {
-			if _, statErr := os.Stat(filepath.Join(path, "cgroup.id")); statErr == nil {
-				found = path
-			}
+			found = path
 		}
 		return nil
 	})
@@ -38,14 +37,17 @@ func (r CgroupResolver) ResolveCgroupID(ctx context.Context, podUID string) (uin
 	if found == "" {
 		return 0, fmt.Errorf("no cgroup v2 directory found for Pod UID %s", podUID)
 	}
-	file, err := os.Open(filepath.Join(found, "cgroup.id"))
+	return inodeCgroupID(found)
+}
+
+func inodeCgroupID(path string) (uint64, error) {
+	out, err := exec.Command("stat", "-c", "%i", path).Output()
 	if err != nil {
-		return 0, fmt.Errorf("open cgroup.id: %w", err)
+		return 0, fmt.Errorf("read cgroup inode: %w", err)
 	}
-	defer file.Close()
-	var id uint64
-	if _, err := fmt.Fscan(bufio.NewReader(file), &id); err != nil {
-		return 0, fmt.Errorf("parse cgroup.id: %w", err)
+	id, err := strconv.ParseUint(strings.TrimSpace(string(out)), 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("parse cgroup inode: %w", err)
 	}
 	return id, nil
 }

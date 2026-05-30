@@ -3,30 +3,38 @@ package k8s
 import (
 	"context"
 	"fmt"
-	"net"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
-var linkIndexPattern = regexp.MustCompile(`(?m)^\d+: ([^:@]+)@?[^:]*: `)
+var podPeerPattern = regexp.MustCompile(`(?m)^\d+: eth0@if(\d+): `)
+var hostLinkPattern = regexp.MustCompile(`(?m)^(\d+): ([^:@]+)@?[^:]*: `)
 
-func DiscoverHostVeth(ctx context.Context, runner CommandRunner, podIP net.IP) (string, error) {
+func DiscoverHostVeth(ctx context.Context, runner CommandRunner, containerPID int) (string, error) {
 	if runner == nil {
 		runner = OSRunner{}
 	}
-	if podIP == nil {
-		return "", fmt.Errorf("Pod IP is required")
+	if containerPID <= 0 {
+		return "", fmt.Errorf("container PID is required")
 	}
-	// The final implementation resolves the Pod netns from the container runtime,
-	// then runs ip -o link in that namespace and matches the peer index on the host.
-	out, err := runner.Run(ctx, "ip", "-o", "link", "show")
+	podLinks, err := runner.Run(ctx, "nsenter", "-t", strconv.Itoa(containerPID), "-n", "ip", "-o", "link", "show", "dev", "eth0")
 	if err != nil {
 		return "", err
 	}
-	for _, match := range linkIndexPattern.FindAllStringSubmatch(string(out), -1) {
-		if strings.HasPrefix(match[1], "veth") {
-			return match[1], nil
+	match := podPeerPattern.FindStringSubmatch(string(podLinks))
+	if len(match) != 2 {
+		return "", fmt.Errorf("could not determine host peer index from Pod eth0")
+	}
+	peerIndex := match[1]
+	hostLinks, err := runner.Run(ctx, "ip", "-o", "link", "show")
+	if err != nil {
+		return "", err
+	}
+	for _, host := range hostLinkPattern.FindAllStringSubmatch(string(hostLinks), -1) {
+		if host[1] == peerIndex && strings.HasPrefix(host[2], "veth") {
+			return host[2], nil
 		}
 	}
-	return "", fmt.Errorf("no host-side veth found for Pod IP %s", podIP)
+	return "", fmt.Errorf("no host-side veth found for peer index %s", peerIndex)
 }
