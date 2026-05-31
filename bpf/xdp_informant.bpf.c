@@ -28,6 +28,11 @@ struct {
 	__type(value, __u64);
 } scheduler_stats SEC(".maps");
 
+struct {
+	__uint(type, BPF_MAP_TYPE_RINGBUF);
+	__uint(max_entries, 1 << 20);
+} events SEC(".maps");
+
 static __always_inline int bump(__u32 key)
 {
 	__u64 *value = bpf_map_lookup_elem(&scheduler_stats, &key);
