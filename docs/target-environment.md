@@ -1,16 +1,17 @@
 # Target environment record
 
-Complete this file from `TG` before the first integration run:
+Validated on TG on 2026-11-07:
 
-- Host and architecture:
-- Kernel and config:
-- BTF present:
-- sched_ext state/ops:
-- cgroup mode:
-- k3s version:
-- CNI/backend:
-- clang/LLVM:
-- bpftool/libbpf:
-- CPU and NUMA topology:
-- Network interface and Pod veth:
-- Reboot performed:
+- Host and architecture: `TG-Attacker`, x86_64, Ubuntu 24.04.4 LTS.
+- Kernel and config: `7.0.3-070003-generic`; BPF, BPF syscall, BTF, and sched_ext enabled.
+- BTF present: `/sys/kernel/btf/vmlinux`.
+- sched_ext state/ops: `scx_direct` loaded successfully; returned to `disabled` on cleanup.
+- cgroup mode: cgroup v2.
+- k3s version: v1.37.2+k3s1, single-node containerd runtime.
+- CNI/backend: k3s default CNI bridge; source Pod host-veth generic XDP capture.
+- clang/LLVM: clang 22.1.8; bpftool 7.9.0; libbpf 1.3.0.
+- CPU and NUMA topology: 16 logical CPUs observed by the per-CPU stats map.
+- Network interface and Pod veth: validated dynamically from the source Pod `eth0@if<index>` peer; never hard-code veth names.
+- Reboot performed: no.
+
+The committed `scripts/run-experiment.sh` completed a Pod-to-Pod run with 24 fresh sched_ext hint hits. Its cleanup was verified to detach XDP, unregister sched_ext, delete the test Pods, and remove pinned maps.
