@@ -51,7 +51,7 @@ s32 BPF_STRUCT_OPS(scx_direct_select_cpu, struct task_struct *p, s32 prev_cpu,
 {
 	bool direct = false;
 	s32 cpu = scx_bpf_select_cpu_dfl(p, prev_cpu, wake_flags, &direct);
-	struct cgroup *cgroup = bpf_task_get_cgroup1(p, 0);
+	struct cgroup *cgroup = scx_bpf_task_cgroup(p);
 	__u64 cgroup_id = cgroup ? BPF_CORE_READ(cgroup, kn, id) : 0;
 	if (cgroup)
 		bpf_cgroup_release(cgroup);
