@@ -39,10 +39,18 @@ func Check(ctx context.Context, cfg config.Config) Report {
 		path, err := exec.LookPath(command)
 		items = append(items, Item{Name: command, OK: err == nil, Info: pathOrError(path, err)})
 	}
+	items = append(items, kernelFeatureItems(fileExists)...)
 	items = append(items, Item{Name: "bpffs", OK: directoryExists(cfg.MapDir) || directoryExists("/sys/fs/bpf"), Info: cfg.MapDir})
 	items = append(items, commandCheck(ctx, "k3s", "--version"))
 	items = append(items, commandCheck(ctx, "uname", "-r"))
 	return Report{Items: items}
+}
+
+func kernelFeatureItems(exists func(string) bool) []Item {
+	return []Item{
+		{Name: "btf", OK: exists("/sys/kernel/btf/vmlinux"), Info: "/sys/kernel/btf/vmlinux"},
+		{Name: "sched_ext", OK: exists("/sys/kernel/sched_ext/state"), Info: "/sys/kernel/sched_ext/state"},
+	}
 }
 
 func (r Report) String() string {
@@ -80,4 +88,9 @@ func pathOrError(path string, err error) string {
 func directoryExists(path string) bool {
 	info, err := os.Stat(path)
 	return err == nil && info.IsDir()
+}
+
+func fileExists(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && !info.IsDir()
 }

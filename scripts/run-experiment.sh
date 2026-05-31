@@ -86,7 +86,7 @@ fresh_hits="$(sed -n 's/^fresh_hint_hits=//p' "$REPORT_DIR/summary.txt")"
   echo 'run,scheduler,fresh_hint_hits,event,count,unsupported'
   for run in baseline enabled; do
     scheduler=CFS_EEVDF; [[ "$run" == enabled ]] && scheduler=scx_direct
-    awk -F, -v run="$run" -v scheduler="$scheduler" -v fresh="$fresh_hits" 'NF >= 3 && $3 != "" { unsupported=($1 == "<not supported>"); count=unsupported ? 0 : $1; gsub(/,/, "", count); printf "%s,%s,%s,%s,%s,%s\\n", run,scheduler,fresh,$3,count,unsupported }' "$REPORT_DIR/$run.perf"
+    awk -F, -v run="$run" -v scheduler="$scheduler" -v fresh="$fresh_hits" 'NF >= 3 && $3 != "" { unsupported=($1 == "<not supported>"); count=unsupported ? 0 : $1; gsub(/,/, "", count); printf "%s,%s,%s,%s,%s,%s\n", run,scheduler,fresh,$3,count,unsupported }' "$REPORT_DIR/$run.perf"
   done
 } >"$REPORT_DIR/summary.csv"
 printf '{"fresh_hint_hits":%s,"baseline_perf":"baseline.perf","enabled_perf":"enabled.perf"}\n' "$fresh_hits" >"$REPORT_DIR/summary.json"

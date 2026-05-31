@@ -24,3 +24,13 @@ func TestCheckIsNonMutating(t *testing.T) {
 		t.Fatalf("expected environment checks, got %d", len(r.Items))
 	}
 }
+
+func TestKernelFeatureItemsReportMissingBTFAndSchedExt(t *testing.T) {
+	items := kernelFeatureItems(func(path string) bool { return false })
+	if len(items) != 2 || items[0].OK || items[1].OK {
+		t.Fatalf("unexpected feature items: %#v", items)
+	}
+	if items[0].Name != "btf" || items[1].Name != "sched_ext" {
+		t.Fatalf("unexpected feature names: %#v", items)
+	}
+}
