@@ -14,4 +14,4 @@ Validated on TG on 2026-11-07:
 - Network interface and Pod veth: validated dynamically from the source Pod `eth0@if<index>` peer; never hard-code veth names.
 - Reboot performed: no.
 
-The committed `scripts/run-experiment.sh` completed a Pod-to-Pod run with 24 fresh sched_ext hint hits. Its cleanup was verified to detach XDP, unregister sched_ext, delete the test Pods, and remove pinned maps.
+The paired benchmark runner completed a Pod-to-Pod baseline and sched_ext run with 80 fresh hint hits. On this AMD KVM guest, `LLC-load-misses` is unavailable; the validated available replacement is `l2_cache_misses_from_dc_misses`, which must be labelled as an L2-miss metric rather than an LLC metric. Its cleanup was verified to detach XDP, unregister sched_ext, delete the test Pods, and remove pinned maps.

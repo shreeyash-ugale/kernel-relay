@@ -8,6 +8,10 @@ REQUESTS="${REQUESTS:-12}"
 PERF_BIN="${PERF_BIN:-perf}"
 PERF_WINDOW_SECONDS="${PERF_WINDOW_SECONDS:-10}"
 PERF_EVENTS="${PERF_EVENTS:-L1-dcache-load-misses,L1-icache-load-misses,LLC-load-misses,cpu-migrations}"
+case "$MAP_DIR" in
+  /sys/fs/bpf/scx-direct|/sys/fs/bpf/scx-direct/*) ;;
+  *) echo "refusing unsafe MAP_DIR: $MAP_DIR" >&2; exit 2 ;;
+esac
 mkdir -p "$REPORT_DIR"
 loader=""
 veth=""
@@ -86,7 +90,8 @@ fresh_hits="$(sed -n 's/^fresh_hint_hits=//p' "$REPORT_DIR/summary.txt")"
   echo 'run,scheduler,fresh_hint_hits,event,count,unsupported'
   for run in baseline enabled; do
     scheduler=CFS_EEVDF; [[ "$run" == enabled ]] && scheduler=scx_direct
-    awk -F, -v run="$run" -v scheduler="$scheduler" -v fresh="$fresh_hits" 'NF >= 3 && $3 != "" { unsupported=($1 == "<not supported>"); count=unsupported ? 0 : $1; gsub(/,/, "", count); printf "%s,%s,%s,%s,%s,%s\n", run,scheduler,fresh,$3,count,unsupported }' "$REPORT_DIR/$run.perf"
+    hits=0; [[ "$run" == enabled ]] && hits="$fresh_hits"
+    awk -F, -v run="$run" -v scheduler="$scheduler" -v fresh="$hits" 'NF >= 3 && $3 != "" { unsupported=($1 == "<not supported>"); count=unsupported ? 0 : $1; gsub(/,/, "", count); printf "%s,%s,%s,%s,%s,%s\n", run,scheduler,fresh,$3,count,unsupported }' "$REPORT_DIR/$run.perf"
   done
 } >"$REPORT_DIR/summary.csv"
 printf '{"fresh_hint_hits":%s,"baseline_perf":"baseline.perf","enabled_perf":"enabled.perf"}\n' "$fresh_hits" >"$REPORT_DIR/summary.json"
