@@ -13,6 +13,10 @@ go build -o bin/xdp-sched ./cmd/xdp-sched
 
 The BPF and loader build requires Linux kernel headers/BTF, clang, bpftool, libbpf, and root privileges. Use `TG` for the Linux build and integration test; see [docs/runbook.md](docs/runbook.md).
 
+Read [docs/architecture.md](docs/architecture.md) for the data flow and safety
+boundaries, and [docs/benchmark-results.md](docs/benchmark-results.md) for the
+validated TG results and reproduction command.
+
 ## Linux workflow
 
 ```bash
