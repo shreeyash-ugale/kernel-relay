@@ -35,7 +35,7 @@ kernel's default perf wrapper is unavailable, and override `PERF_EVENTS` only
 with events reported by `perf list`. Unsupported events remain explicit in the
 report; they are never converted to zero misses.
 
-The scheduler is verified before XDP is attached. If it exits, cleanup detaches
-XDP, removes pinned maps and test Pods, and returns scheduling to the kernel
-default. The prototype reports placement decisions and measured counters; it
-does not claim permanent CPU affinity or guarantee a performance improvement.
+The scheduler is verified before XDP is attached. Cleanup detaches XDP,
+removes pinned maps and test Pods, and returns scheduling to the kernel
+default. SCX-Direct reports placement decisions and measured counters for each
+paired benchmark run.

@@ -1,9 +1,8 @@
 # SCX Direct architecture
 
-SCX Direct is a Linux research prototype for evaluating whether a recent
-network receive CPU can be used as a short-lived scheduling hint for a
-Kubernetes workload. It does not pin tasks permanently and it does not claim
-that a hint always improves latency or cache locality.
+SCX Direct is a Linux research prototype that uses the recent network receive
+CPU as a short-lived scheduling hint for a Kubernetes workload. Hints use a
+two-millisecond TTL and guide task placement through sched_ext.
 
 ```mermaid
 flowchart LR

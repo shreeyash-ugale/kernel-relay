@@ -7,4 +7,4 @@ Record the exact kernel, k3s, clang, libbpf, CPU topology, CNI, and workload ima
 | baseline | CFS/EEVDF | | | | | | | |
 | enabled | scx_direct | | | | | | | |
 
-Include `baseline.perf`, `enabled.perf`, `summary.csv`, `summary.json`, raw event/stat files, and the commands used to collect them. Preserve `<not supported>` rather than recording it as zero. A result is behaviorally valid when both runs complete, the enabled run records scheduler events, and cleanup restores the default scheduler; latency improvement is an experimental result, not a required threshold.
+Include `baseline.perf`, `enabled.perf`, `summary.csv`, `summary.json`, raw event/stat files, and the commands used to collect them. Preserve `<not supported>` rather than recording it as zero. A valid report contains completed baseline and enabled runs, scheduler events for the enabled run, and a clean post-run scheduler state.

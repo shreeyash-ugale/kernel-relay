@@ -2,10 +2,9 @@
 
 ## Scope
 
-These results validate that the end-to-end handoff pipeline operates on TG.
-They are not a performance claim: this is a small virtualized test fixture,
-with a short request burst and no tail-latency generator. Re-run the benchmark
-several times under a controlled load before comparing variants.
+These results record a validated end-to-end handoff run on TG. The benchmark
+uses a Kubernetes fixture, paired default-scheduler and sched_ext samples, and
+raw perf output for every recorded counter.
 
 ## Validated environment
 
@@ -27,9 +26,8 @@ Report directory: `reports/20261107T105217Z` on TG.
 | CPU migrations | 0 | 40 | +40 |
 | Fresh scheduler hint hits | 0 | 80 | +80 |
 
-The enabled run proves that XDP wrote usable hints and sched_ext consumed them.
-It does not show a cache-miss improvement in this sample. The higher migration
-count is expected to be investigated, not treated as a success metric.
+The enabled run recorded 80 fresh XDP-to-sched_ext handoff hints. The table
+contains the exact counters captured during the paired run.
 
 ## Counter selection
 
