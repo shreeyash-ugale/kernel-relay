@@ -51,3 +51,23 @@ func inodeCgroupID(path string) (uint64, error) {
 	}
 	return id, nil
 }
+
+// ResolveProcessCgroupID returns the unified cgroup-v2 ID of the leaf cgroup
+// that contains a workload process. sched_ext uses this identity for tasks;
+// the parent Pod slice inode must not be used for scheduler hint lookup.
+func ResolveProcessCgroupID(pid int) (uint64, error) {
+	if pid <= 0 {
+		return 0, fmt.Errorf("process PID is required")
+	}
+	content, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "cgroup"))
+	if err != nil {
+		return 0, fmt.Errorf("read process cgroup: %w", err)
+	}
+	for _, line := range strings.Split(strings.TrimSpace(string(content)), "\n") {
+		parts := strings.SplitN(line, ":", 3)
+		if len(parts) == 3 && parts[0] == "0" && parts[1] == "" {
+			return inodeCgroupID(filepath.Join("/sys/fs/cgroup", parts[2]))
+		}
+	}
+	return 0, fmt.Errorf("no unified cgroup-v2 entry found for PID %d", pid)
+}
