@@ -15,6 +15,10 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
+container_id_for_pod() {
+  crictl ps -o json | jq -r --arg pod "$1" '.containers[] | select(.labels["io.kubernetes.pod.name"] == $pod) | .id' | head -n 1
+}
+
 [[ "$(id -u)" -eq 0 ]] || { echo "run as root" >&2; exit 1; }
 [[ -x "$ROOT/build/scx_direct_loader" ]] || { echo "build loader first" >&2; exit 1; }
 [[ -f "$ROOT/build/xdp_informant.bpf.o" && -f "$ROOT/build/scx_consumer.bpf.o" ]] || { echo "build BPF objects first" >&2; exit 1; }
@@ -29,12 +33,14 @@ rm -rf "$MAP_DIR"
 mkdir -p "$MAP_DIR"
 bpftool prog loadall "$ROOT/build/xdp_informant.bpf.o" "$MAP_DIR/xdp" pinmaps "$MAP_DIR"
 
-client_id="$(crictl ps --name scx-direct-client -q | head -n 1)"
+client_id="$(container_id_for_pod scx-direct-client)"
+[[ -n "$client_id" ]] || { echo "could not resolve client container" >&2; exit 1; }
 client_pid="$(crictl inspect "$client_id" | jq -r .info.pid)"
 peer_index="$(nsenter -t "$client_pid" -n ip -o link show dev eth0 | sed -n 's/.*@if\([0-9]*\).*/\1/p')"
 veth="$(ip -o link show | sed -n "s/^${peer_index}: \([^:@]*\).*/\1/p")"
 target_ip="$(kubectl -n scx-direct get pod scx-direct-fixture -o jsonpath='{.status.podIP}')"
-server_id="$(crictl ps --name server -q | head -n 1)"
+server_id="$(container_id_for_pod scx-direct-fixture)"
+[[ -n "$server_id" ]] || { echo "could not resolve fixture container" >&2; exit 1; }
 server_pid="$(crictl inspect "$server_id" | jq -r .info.pid)"
 cgroup_path="/sys/fs/cgroup$(cut -d: -f3 "/proc/$server_pid/cgroup")"
 cgroup_id="$(stat -c '%i' "$cgroup_path")"
