@@ -40,12 +40,29 @@ func main() {
 	case "cleanup":
 		runScript("scripts/cleanup.sh")
 	case "run", "status", "benchmark", "stop":
-		fmt.Fprintf(os.Stderr, "%s is wired for Linux integration and requires the scheduler artifacts\n", command)
-		os.Exit(1)
+		script, err := scriptForCommand(command)
+		if err != nil {
+			fatal(err)
+		}
+		runScript(script)
 	default:
 		fmt.Fprintf(os.Stderr, "command %q is not implemented yet\n", command)
 		os.Exit(2)
 	}
+}
+
+func scriptForCommand(command string) (string, error) {
+	scripts := map[string]string{
+		"run":       "scripts/run-experiment.sh",
+		"status":    "scripts/status.sh",
+		"benchmark": "scripts/run-benchmark.sh",
+		"stop":      "scripts/cleanup.sh",
+	}
+	path, ok := scripts[command]
+	if !ok {
+		return "", fmt.Errorf("no lifecycle script for %q", command)
+	}
+	return path, nil
 }
 
 func runScript(path string) {
