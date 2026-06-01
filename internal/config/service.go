@@ -12,6 +12,7 @@ import (
 const (
 	DefaultMapRoot        = "/sys/fs/bpf/scx-direct"
 	DefaultCRIEndpoint    = "unix:///run/containerd/containerd.sock"
+	DefaultKubeconfig      = "/etc/kubernetes/kubelet.conf"
 	DefaultMetricsAddress = "127.0.0.1:9464"
 	DefaultReportDir      = "/var/lib/scx-direct/reports"
 )
@@ -20,6 +21,7 @@ const (
 type ServiceConfig struct {
 	NodeName                string        `yaml:"nodeName"`
 	CRIEndpoint             string        `yaml:"criEndpoint"`
+	Kubeconfig              string        `yaml:"kubeconfig"`
 	MapRoot                 string        `yaml:"mapRoot"`
 	MetricsAddress          string        `yaml:"metricsAddress"`
 	ReportDir               string        `yaml:"reportDir"`
@@ -30,6 +32,7 @@ type ServiceConfig struct {
 func DefaultService() ServiceConfig {
 	return ServiceConfig{
 		CRIEndpoint:             DefaultCRIEndpoint,
+		Kubeconfig:              DefaultKubeconfig,
 		MapRoot:                 DefaultMapRoot,
 		MetricsAddress:          DefaultMetricsAddress,
 		ReportDir:               DefaultReportDir,
@@ -58,6 +61,9 @@ func (c ServiceConfig) Validate() error {
 	}
 	if c.CRIEndpoint == "" || !strings.HasPrefix(c.CRIEndpoint, "unix://") {
 		return fmt.Errorf("criEndpoint must use unix://")
+	}
+	if strings.TrimSpace(c.Kubeconfig) == "" {
+		return fmt.Errorf("kubeconfig is required")
 	}
 	if c.MetricsAddress == "" {
 		return fmt.Errorf("metricsAddress is required")

@@ -32,3 +32,10 @@ func TestLoadServiceConfigParsesDuration(t *testing.T) {
 		t.Fatalf("hint TTL=%s", cfg.HintTTL)
 	}
 }
+
+func TestServiceConfigRequiresKubeconfig(t *testing.T) {
+	_, err := Load(strings.NewReader("nodeName: worker-a\nkubeconfig: ''\n"))
+	if err == nil || !strings.Contains(err.Error(), "kubeconfig") {
+		t.Fatalf("expected kubeconfig error, got %v", err)
+	}
+}
