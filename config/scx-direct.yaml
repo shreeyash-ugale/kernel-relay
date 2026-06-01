@@ -1,5 +1,6 @@
 # Node-local SCX Direct service configuration.
 nodeName: worker-a
+kubeconfig: /etc/kubernetes/kubelet.conf
 criEndpoint: unix:///run/containerd/containerd.sock
 mapRoot: /sys/fs/bpf/scx-direct
 metricsAddress: 127.0.0.1:9464
