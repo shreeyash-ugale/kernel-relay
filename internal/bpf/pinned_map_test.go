@@ -1,0 +1,28 @@
+package bpf
+
+import (
+	"context"
+	"strings"
+	"testing"
+)
+
+type recordingRunner struct{ args []string }
+
+func (r *recordingRunner) Run(_ context.Context, _ string, args ...string) ([]byte, error) {
+	r.args = args
+	return nil, nil
+}
+
+func TestPinnedIPv4MapWritesNetworkKeyAndCgroupValue(t *testing.T) {
+	runner := &recordingRunner{}
+	maps := PinnedIPv4Map{Root: "/sys/fs/bpf/scx-direct", Runner: runner}
+	if err := maps.PutIPv4(0x07002a0a, 42); err != nil {
+		t.Fatal(err)
+	}
+	joined := strings.Join(runner.args, " ")
+	for _, want := range []string{"map update pinned /sys/fs/bpf/scx-direct/pod_ip_to_cgroup", "key hex 0a 2a 00 07", "value hex 2a 00 00 00 00 00 00 00"} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("missing %q in %s", want, joined)
+		}
+	}
+}

@@ -1,6 +1,6 @@
 GO ?= go
 
-.PHONY: test build bpf loader release clean
+.PHONY: test build bpf loader acceptance release clean
 
 test:
 	$(GO) test ./...
@@ -16,6 +16,9 @@ loader:
 
 release: build bpf loader
 	bash scripts/build-release.sh
+
+acceptance: build bpf loader
+	bash scripts/acceptance.sh
 
 clean:
 	$(GO) clean
