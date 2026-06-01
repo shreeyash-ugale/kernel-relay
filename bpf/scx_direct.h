@@ -3,6 +3,7 @@
 
 #define SCX_DIRECT_HINT_TTL_NS 2000000ULL
 #define SCX_DIRECT_MAX_EVENTS 4096
+#define SCX_DIRECT_MAX_CPUS 256
 
 struct traffic_hint {
 	__u32 cpu;
@@ -19,6 +20,18 @@ struct scheduler_event {
 	__s32 selected_cpu;
 	__u32 reason;
 	__u32 pid;
+};
+
+struct cpu_policy {
+	__u32 numa_node;
+	__u32 utilization_pct;
+	__u32 online;
+	__u32 pad;
+};
+
+struct scheduler_config {
+	__u32 utilization_threshold;
+	__u32 pad;
 };
 
 enum scheduler_reason {

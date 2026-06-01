@@ -1,0 +1,29 @@
+package daemon
+
+import (
+	"context"
+	"testing"
+
+	"github.com/shreeyash-ugale/scx-direct/internal/config"
+)
+
+func TestNewRejectsInvalidConfig(t *testing.T) {
+	_, err := New(config.ServiceConfig{})
+	if err == nil {
+		t.Fatal("expected configuration error")
+	}
+}
+
+func TestRunStopsWhenContextCancelled(t *testing.T) {
+	cfg := config.DefaultService()
+	cfg.NodeName = "worker-a"
+	service, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := service.Run(ctx); err != nil {
+		t.Fatal(err)
+	}
+}

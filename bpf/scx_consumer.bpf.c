@@ -22,6 +22,20 @@ struct {
 	__uint(max_entries, 1 << 20);
 } events SEC(".maps");
 
+struct {
+	__uint(type, BPF_MAP_TYPE_ARRAY);
+	__uint(max_entries, SCX_DIRECT_MAX_CPUS);
+	__type(key, __u32);
+	__type(value, struct cpu_policy);
+} cpu_policy SEC(".maps");
+
+struct {
+	__uint(type, BPF_MAP_TYPE_ARRAY);
+	__uint(max_entries, 1);
+	__type(key, __u32);
+	__type(value, struct scheduler_config);
+} scheduler_config SEC(".maps");
+
 static __always_inline void bump(__u32 key)
 {
 	__u64 *value = bpf_map_lookup_elem(&scheduler_stats, &key);
@@ -44,6 +58,31 @@ static __always_inline void emit_event(struct task_struct *p, __u64 cgroup_id,
 	event->reason = reason;
 	event->pid = BPF_CORE_READ(p, pid);
 	bpf_ringbuf_submit(event, 0);
+}
+
+static __always_inline __u32 threshold(void)
+{
+	__u32 key = 0;
+	struct scheduler_config *config = bpf_map_lookup_elem(&scheduler_config, &key);
+	return config && config->utilization_threshold ? config->utilization_threshold : 80;
+}
+
+static __always_inline __s32 same_numa_cpu(__u32 numa_node, __u32 max_utilization)
+{
+	__s32 selected = -1;
+	__u32 best_utilization = 101;
+	#pragma unroll
+	for (__u32 cpu = 0; cpu < SCX_DIRECT_MAX_CPUS; cpu++) {
+		struct cpu_policy *policy = bpf_map_lookup_elem(&cpu_policy, &cpu);
+		if (!policy || !policy->online || policy->numa_node != numa_node ||
+		    policy->utilization_pct >= max_utilization)
+			continue;
+		if (policy->utilization_pct < best_utilization) {
+			selected = cpu;
+			best_utilization = policy->utilization_pct;
+		}
+	}
+	return selected;
 }
 
 s32 BPF_STRUCT_OPS(scx_direct_select_cpu, struct task_struct *p, s32 prev_cpu,
@@ -69,9 +108,29 @@ s32 BPF_STRUCT_OPS(scx_direct_select_cpu, struct task_struct *p, s32 prev_cpu,
 		return cpu;
 	}
 
-	if (hint->cpu >= 256) {
+	if (hint->cpu >= SCX_DIRECT_MAX_CPUS) {
 		bump(REASON_INVALID_CPU);
 		emit_event(p, cgroup_id, hint, cpu, REASON_INVALID_CPU);
+		return cpu;
+	}
+	struct cpu_policy *policy = bpf_map_lookup_elem(&cpu_policy, &hint->cpu);
+	if (!policy || !policy->online) {
+		bump(REASON_INVALID_CPU);
+		emit_event(p, cgroup_id, hint, cpu, REASON_INVALID_CPU);
+		return cpu;
+	}
+	__u32 max_utilization = threshold();
+	if (policy->utilization_pct >= max_utilization) {
+		bump(REASON_OVERLOADED);
+		__s32 fallback = same_numa_cpu(policy->numa_node, max_utilization);
+		if (fallback >= 0) {
+			bump(REASON_NUMA_FALLBACK);
+			emit_event(p, cgroup_id, hint, fallback, REASON_NUMA_FALLBACK);
+			scx_bpf_dsq_insert(p, SCX_DSQ_LOCAL_ON | fallback, SCX_SLICE_DFL, 0);
+			return fallback;
+		}
+		bump(REASON_DEFAULT_FALLBACK);
+		emit_event(p, cgroup_id, hint, cpu, REASON_DEFAULT_FALLBACK);
 		return cpu;
 	}
 

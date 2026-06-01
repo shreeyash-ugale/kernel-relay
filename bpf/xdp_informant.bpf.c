@@ -33,6 +33,20 @@ struct {
 	__uint(max_entries, 1 << 20);
 } events SEC(".maps");
 
+struct {
+	__uint(type, BPF_MAP_TYPE_ARRAY);
+	__uint(max_entries, SCX_DIRECT_MAX_CPUS);
+	__type(key, __u32);
+	__type(value, struct cpu_policy);
+} cpu_policy SEC(".maps");
+
+struct {
+	__uint(type, BPF_MAP_TYPE_ARRAY);
+	__uint(max_entries, 1);
+	__type(key, __u32);
+	__type(value, struct scheduler_config);
+} scheduler_config SEC(".maps");
+
 static __always_inline int bump(__u32 key)
 {
 	__u64 *value = bpf_map_lookup_elem(&scheduler_stats, &key);
