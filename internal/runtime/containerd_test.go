@@ -6,10 +6,6 @@ import (
 	"testing"
 )
 
-type fakeRunner struct{ output []byte }
-
-func (r fakeRunner) Run(context.Context, string, ...string) ([]byte, error) { return r.output, nil }
-
 func TestContainerPIDParsesContainerdInspectInfo(t *testing.T) {
 	pid, err := containerPID([]byte(`{"info":{"pid":12345}}`))
 	if err != nil || pid != 12345 {

@@ -43,7 +43,7 @@ configure_cpu_policy() {
     policy=""
     for shift in 0 8 16 24; do policy+=" $(printf '%02x' $(( (node >> shift) & 255 )))"; done
     policy+=" 00 00 00 00 01 00 00 00 00 00 00 00"
-    bpftool map update pinned "$MAP_DIR/cpu_policy" key hex $key value hex $policy
+    bpftool map update pinned "$MAP_DIR/cpu_policy" key hex "$key" value hex "$policy"
   done
   bpftool map update pinned "$MAP_DIR/scheduler_config" key hex 00 00 00 00 value hex 50 00 00 00 00 00 00 00
 }
@@ -75,7 +75,7 @@ server_id="$(container_id_for_pod scx-direct-fixture)"
 server_pid="$(crictl inspect "$server_id" | jq -r .info.pid)"
 cgroup_path="/sys/fs/cgroup$(cut -d: -f3 "/proc/$server_pid/cgroup")"
 cgroup_id="$(stat -c '%i' "$cgroup_path")"
-pids="$(cat "$cgroup_path/cgroup.procs" | paste -sd,)"
+pids="$(paste -sd, "$cgroup_path/cgroup.procs")"
 key="$(printf '%s' "$target_ip" | awk -F. '{printf "%02x %02x %02x %02x", $1, $2, $3, $4}')"
 value=""
 for shift in 0 8 16 24 32 40 48 56; do value+=" $(printf '%02x' $(( (cgroup_id >> shift) & 255 )))"; done
@@ -94,7 +94,7 @@ sample_perf() {
 
 sample_perf "$REPORT_DIR/baseline.perf"
 
-bpftool map update pinned "$MAP_DIR/pod_ip_to_cgroup" key hex $key value hex $value
+bpftool map update pinned "$MAP_DIR/pod_ip_to_cgroup" key hex "$key" value hex "$value"
 "$ROOT/build/scx_direct_loader" "$ROOT/build/scx_consumer.bpf.o" "$MAP_DIR" >"$REPORT_DIR/scheduler.log" 2>&1 &
 loader=$!
 sleep 2
