@@ -28,6 +28,8 @@ type Pod struct {
 	UID       string
 	IP        net.IP
 	Phase     string
+	NodeName  string
+	Annotations map[string]string
 }
 
 type podJSON struct {
@@ -35,7 +37,11 @@ type podJSON struct {
 		Name      string `json:"name"`
 		Namespace string `json:"namespace"`
 		UID       string `json:"uid"`
+		Annotations map[string]string `json:"annotations"`
 	} `json:"metadata"`
+	Spec struct {
+		NodeName string `json:"nodeName"`
+	} `json:"spec"`
 	Status struct {
 		PodIP string `json:"podIP"`
 		Phase string `json:"phase"`
@@ -58,7 +64,7 @@ func (c Client) GetPod(ctx context.Context, namespace, name string) (Pod, error)
 	if err := json.Unmarshal(out, &raw); err != nil {
 		return Pod{}, fmt.Errorf("decode Pod: %w", err)
 	}
-	return Pod{Name: raw.Metadata.Name, Namespace: raw.Metadata.Namespace, UID: raw.Metadata.UID, IP: net.ParseIP(raw.Status.PodIP), Phase: raw.Status.Phase}, nil
+	return Pod{Name: raw.Metadata.Name, Namespace: raw.Metadata.Namespace, UID: raw.Metadata.UID, IP: net.ParseIP(raw.Status.PodIP), Phase: raw.Status.Phase, NodeName: raw.Spec.NodeName, Annotations: raw.Metadata.Annotations}, nil
 }
 
 func (c Client) Apply(ctx context.Context, manifest string) error {
