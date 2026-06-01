@@ -3,6 +3,7 @@ package config
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestLoadServiceConfigAppliesDefaults(t *testing.T) {
@@ -19,5 +20,15 @@ func TestServiceConfigRejectsUnsafeMapRoot(t *testing.T) {
 	_, err := Load(strings.NewReader("nodeName: worker-a\nmapRoot: /tmp/maps\n"))
 	if err == nil || !strings.Contains(err.Error(), "mapRoot") {
 		t.Fatalf("expected mapRoot error, got %v", err)
+	}
+}
+
+func TestLoadServiceConfigParsesDuration(t *testing.T) {
+	cfg, err := Load(strings.NewReader("nodeName: worker-a\nhintTTL: 5ms\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.HintTTL != 5*time.Millisecond {
+		t.Fatalf("hint TTL=%s", cfg.HintTTL)
 	}
 }

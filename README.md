@@ -1,41 +1,54 @@
-# SCX-Direct
+# SCX Direct
 
-SCX-Direct is a Linux research prototype that records ingress packet CPU hints with generic XDP and consumes them from a sched_ext scheduler for Kubernetes workloads.
+SCX Direct is a Linux node service that combines generic XDP traffic telemetry
+with sched_ext CPU placement for opt-in Kubernetes workloads running on
+containerd. It manages one node at a time, uses cgroup-v2 workload identity,
+and exports node-local Prometheus metrics.
 
-## Local development
+## Supported platform
 
-The Go control plane builds and tests on Windows:
+Linux amd64 with cgroup v2, BTF, sched_ext, generic XDP, Kubernetes with
+containerd, and a maximum of 256 online CPUs. k3s is supported through its
+containerd runtime.
 
-```powershell
-go test ./...
-go build -o bin/xdp-sched ./cmd/xdp-sched
-```
-
-The BPF and loader build requires Linux kernel headers/BTF, clang, bpftool, libbpf, and root privileges. Use `TG` for the Linux build and integration test; see [docs/runbook.md](docs/runbook.md).
-
-Read [docs/architecture.md](docs/architecture.md) for the data flow and safety
-boundaries, and [docs/benchmark-results.md](docs/benchmark-results.md) for the
-validated TG results and reproduction command.
-
-## Linux workflow
+## Quick start
 
 ```bash
-sudo ./scripts/remote-check.sh
-sudo ./scripts/install-k3s.sh
-./scripts/build-bpf.sh
-make -C loader
-sudo ./bin/xdp-sched deploy-fixture
-sudo ./bin/xdp-sched benchmark
-sudo ./bin/xdp-sched cleanup
+tar -xzf scx-direct_0.1.0_linux_amd64.tar.gz
+sudo ./install.sh
+sudoedit /etc/scx-direct/config.yaml
+sudo systemctl enable --now scx-direct
+sudo scx-direct check
+sudo scx-direct status
 ```
 
-`benchmark` writes paired baseline and sched_ext-enabled raw `perf` output plus
-`summary.csv` and `summary.json` into `reports/`. Override `PERF_BIN` when the
-kernel's default perf wrapper is unavailable, and override `PERF_EVENTS` only
-with events reported by `perf list`. Unsupported events remain explicit in the
-report; they are never converted to zero misses.
+Enable a workload explicitly:
 
-The scheduler is verified before XDP is attached. Cleanup detaches XDP,
-removes pinned maps and test Pods, and returns scheduling to the kernel
-default. SCX-Direct reports placement decisions and measured counters for each
-paired benchmark run.
+```yaml
+metadata:
+  annotations:
+    scx-direct.io/enabled: "true"
+```
+
+## Documentation
+
+- [Getting started](docs/getting-started.md)
+- [Architecture](docs/architecture.md)
+- [Configuration](docs/configuration.md)
+- [Operations](docs/operations.md)
+- [Observability](docs/observability.md)
+- [Benchmarking](docs/benchmarking.md)
+- [Security](docs/security.md)
+- [Development](docs/development.md)
+- [Release process](docs/release.md)
+- [Design rationale](docs/design-rationale.md)
+
+## Development
+
+```bash
+go test ./...
+make build bpf loader
+```
+
+SCX Direct is licensed under Apache-2.0. See [LICENSE](LICENSE),
+[CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md).

@@ -1,8 +1,8 @@
 # SCX Direct architecture
 
-SCX Direct is a Linux research prototype that uses the recent network receive
-CPU as a short-lived scheduling hint for a Kubernetes workload. Hints use a
-two-millisecond TTL and guide task placement through sched_ext.
+SCX Direct is a Linux node scheduling service that uses the recent network
+receive CPU as a short-lived scheduling hint for opt-in Kubernetes workloads.
+Hints use a two-millisecond TTL and guide task placement through sched_ext.
 
 ```mermaid
 flowchart LR
@@ -32,7 +32,7 @@ flowchart LR
 - The benchmark refuses a `MAP_DIR` outside `/sys/fs/bpf/scx-direct` to prevent an accidental broad deletion.
 - The runner discovers the client host veth dynamically from the container network namespace. Do not hard-code veth names.
 - Reports distinguish unsupported perf events from zero counts. Event names are part of the experiment configuration.
-- Cleanup restores the normal scheduler. Verify it with `sudo ./bin/xdp-sched status`.
+- Cleanup restores the normal scheduler. Verify it with `sudo scx-direct status`.
 
 ## Operational flow
 

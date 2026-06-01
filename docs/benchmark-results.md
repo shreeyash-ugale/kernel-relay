@@ -2,13 +2,13 @@
 
 ## Scope
 
-These results record a validated end-to-end handoff run on TG. The benchmark
+These results record a validated end-to-end handoff run in the validated environment. The benchmark
 uses a Kubernetes fixture, paired default-scheduler and sched_ext samples, and
 raw perf output for every recorded counter.
 
 ## Validated environment
 
-- Host: TG-Attacker, Ubuntu 24.04.4, x86_64, KVM guest.
+- Host: Ubuntu 24.04.4, x86_64, KVM guest.
 - Kernel: `7.0.3-070003-generic`, cgroup v2, BTF, and sched_ext available.
 - Kubernetes: k3s `v1.37.2+k3s1`, single node.
 - Benchmark: 40 client-to-fixture HTTP requests and ten-second perf windows.
@@ -16,7 +16,7 @@ raw perf output for every recorded counter.
 
 ## Latest paired sample
 
-Report directory: `reports/20261107T105217Z` on TG.
+Report directory: `reports/20261107T105217Z` in the validated environment.
 
 | Counter | Baseline CFS EEVDF | scx_direct | Change |
 | --- | ---: | ---: | ---: |
@@ -31,7 +31,7 @@ contains the exact counters captured during the paired run.
 
 ## Counter selection
 
-On TG, the generic `LLC-load-misses` perf alias is unsupported. The available
+In the validated environment, the generic `LLC-load-misses` perf alias is unsupported. The available
 AMD event used here is `l2_cache_misses_from_dc_misses`. It measures L2 misses
 originating from L1 data-cache misses; it is not a substitute label for an LLC
 miss. Preserve the event name in every comparison.

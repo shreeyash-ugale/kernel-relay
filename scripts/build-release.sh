@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+version="${VERSION:-0.1.0}"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+out="$root/dist/scx-direct_${version}_linux_amd64"
+rm -rf "$out"
+mkdir -p "$out/bin" "$out/build" "$out/config" "$out/packaging/systemd"
+cp "$root/bin/scx-direct" "$out/bin/"
+cp "$root/build/scx_direct_loader" "$out/bin/"
+cp "$root/build/"*.bpf.o "$out/build/"
+cp "$root/config/scx-direct.yaml" "$out/config/"
+cp "$root/packaging/install.sh" "$root/packaging/uninstall.sh" "$out/"
+cp "$root/packaging/systemd/scx-direct.service" "$out/packaging/systemd/"
+cp "$root/LICENSE" "$root/README.md" "$out/"
+tar -C "$root/dist" -czf "$root/dist/scx-direct_${version}_linux_amd64.tar.gz" "$(basename "$out")"
+sha256sum "$root/dist/scx-direct_${version}_linux_amd64.tar.gz" > "$root/dist/checksums.txt"

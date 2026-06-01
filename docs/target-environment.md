@@ -1,8 +1,8 @@
 # Target environment record
 
-Validated on TG on 2026-11-07:
+Validated in the reference environment on 2026-11-07:
 
-- Host and architecture: `TG-Attacker`, x86_64, Ubuntu 24.04.4 LTS.
+- Host and architecture: x86_64, Ubuntu 24.04.4 LTS.
 - Kernel and config: `7.0.3-070003-generic`; BPF, BPF syscall, BTF, and sched_ext enabled.
 - BTF present: `/sys/kernel/btf/vmlinux`.
 - sched_ext state/ops: `scx_direct` loaded successfully; returned to `disabled` on cleanup.
