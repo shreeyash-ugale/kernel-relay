@@ -28,6 +28,26 @@ container_id_for_pod() {
   crictl ps -o json | jq -r --arg pod "$1" '.containers[] | select(.labels["io.kubernetes.pod.name"] == $pod) | .id' | head -n 1
 }
 
+configure_cpu_policy() {
+  local path cpu node candidate key policy shift
+  for path in /sys/devices/system/cpu/cpu[0-9]*; do
+    cpu="${path##*cpu}"
+    node=0
+    for candidate in "$path"/node[0-9]*; do
+      [[ -e "$candidate" ]] || continue
+      node="${candidate##*node}"
+      break
+    done
+    key=""
+    for shift in 0 8 16 24; do key+=" $(printf '%02x' $(( (cpu >> shift) & 255 )))"; done
+    policy=""
+    for shift in 0 8 16 24; do policy+=" $(printf '%02x' $(( (node >> shift) & 255 )))"; done
+    policy+=" 00 00 00 00 01 00 00 00 00 00 00 00"
+    bpftool map update pinned "$MAP_DIR/cpu_policy" key hex $key value hex $policy
+  done
+  bpftool map update pinned "$MAP_DIR/scheduler_config" key hex 00 00 00 00 value hex 50 00 00 00 00 00 00 00
+}
+
 [[ "$(id -u)" -eq 0 ]] || { echo "run as root" >&2; exit 1; }
 [[ -x "$ROOT/build/scx_direct_loader" ]] || { echo "build loader first" >&2; exit 1; }
 [[ -f "$ROOT/build/xdp_informant.bpf.o" && -f "$ROOT/build/scx_consumer.bpf.o" ]] || { echo "build BPF objects first" >&2; exit 1; }
@@ -42,6 +62,7 @@ kubectl -n scx-direct wait --for=condition=Ready pod/scx-direct-client --timeout
 rm -rf "$MAP_DIR"
 mkdir -p "$MAP_DIR"
 bpftool prog loadall "$ROOT/build/xdp_informant.bpf.o" "$MAP_DIR/xdp" pinmaps "$MAP_DIR"
+configure_cpu_policy
 
 client_id="$(container_id_for_pod scx-direct-client)"
 [[ -n "$client_id" ]] || { echo "could not resolve client container" >&2; exit 1; }
