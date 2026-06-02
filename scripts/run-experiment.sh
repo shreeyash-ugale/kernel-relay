@@ -29,7 +29,8 @@ container_id_for_pod() {
 }
 
 configure_cpu_policy() {
-  local path cpu node candidate key policy shift
+  local path cpu node candidate shift
+  local -a key policy
   for path in /sys/devices/system/cpu/cpu[0-9]*; do
     cpu="${path##*cpu}"
     node=0
@@ -38,12 +39,12 @@ configure_cpu_policy() {
       node="${candidate##*node}"
       break
     done
-    key=""
-    for shift in 0 8 16 24; do key+=" $(printf '%02x' $(( (cpu >> shift) & 255 )))"; done
-    policy=""
-    for shift in 0 8 16 24; do policy+=" $(printf '%02x' $(( (node >> shift) & 255 )))"; done
-    policy+=" 00 00 00 00 01 00 00 00 00 00 00 00"
-    bpftool map update pinned "$MAP_DIR/cpu_policy" key hex "$key" value hex "$policy"
+    key=()
+    for shift in 0 8 16 24; do key+=("$(printf '%02x' $(( (cpu >> shift) & 255 )))"); done
+    policy=()
+    for shift in 0 8 16 24; do policy+=("$(printf '%02x' $(( (node >> shift) & 255 )))"); done
+    policy+=(00 00 00 00 01 00 00 00 00 00 00 00)
+    bpftool map update pinned "$MAP_DIR/cpu_policy" key hex "${key[@]}" value hex "${policy[@]}"
   done
   bpftool map update pinned "$MAP_DIR/scheduler_config" key hex 00 00 00 00 value hex 50 00 00 00 00 00 00 00
 }
@@ -76,9 +77,9 @@ server_pid="$(crictl inspect "$server_id" | jq -r .info.pid)"
 cgroup_path="/sys/fs/cgroup$(cut -d: -f3 "/proc/$server_pid/cgroup")"
 cgroup_id="$(stat -c '%i' "$cgroup_path")"
 pids="$(paste -sd, "$cgroup_path/cgroup.procs")"
-key="$(printf '%s' "$target_ip" | awk -F. '{printf "%02x %02x %02x %02x", $1, $2, $3, $4}')"
-value=""
-for shift in 0 8 16 24 32 40 48 56; do value+=" $(printf '%02x' $(( (cgroup_id >> shift) & 255 )))"; done
+read -r -a key <<<"$(printf '%s' "$target_ip" | awk -F. '{printf "%02x %02x %02x %02x", $1, $2, $3, $4}')"
+value=()
+for shift in 0 8 16 24 32 40 48 56; do value+=("$(printf '%02x' $(( (cgroup_id >> shift) & 255 )))"); done
 
 run_traffic() {
   kubectl -n scx-direct exec scx-direct-client -- sh -c "for n in \$(seq 1 $REQUESTS); do curl -fsS --max-time 2 http://$target_ip/ >/dev/null; sleep 0.2; done"
@@ -94,8 +95,8 @@ sample_perf() {
 
 sample_perf "$REPORT_DIR/baseline.perf"
 
-bpftool map update pinned "$MAP_DIR/pod_ip_to_workload" key hex "$key" value hex "$value"
-bpftool map update pinned "$MAP_DIR/leaf_cgroup_to_workload" key hex "$value" value hex "$value"
+bpftool map update pinned "$MAP_DIR/pod_ip_to_workload" key hex "${key[@]}" value hex "${value[@]}"
+bpftool map update pinned "$MAP_DIR/leaf_cgroup_to_workload" key hex "${value[@]}" value hex "${value[@]}"
 "$ROOT/build/scx_direct_loader" "$ROOT/build/scx_consumer.bpf.o" "$MAP_DIR" >"$REPORT_DIR/scheduler.log" 2>&1 &
 loader=$!
 sleep 2
