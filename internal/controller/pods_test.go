@@ -11,9 +11,16 @@ import (
 	internal "github.com/shreeyash-ugale/scx-direct/internal/k8s"
 )
 
-type recordingReconciler struct { synced, deleted []internal.Pod }
-func (r *recordingReconciler) SyncPod(_ context.Context, pod internal.Pod) error { r.synced = append(r.synced, pod); return nil }
-func (r *recordingReconciler) DeletePod(_ context.Context, pod internal.Pod) error { r.deleted = append(r.deleted, pod); return nil }
+type recordingReconciler struct{ synced, deleted []internal.PodInfo }
+
+func (r *recordingReconciler) SyncPod(_ context.Context, pod internal.PodInfo) error {
+	r.synced = append(r.synced, pod)
+	return nil
+}
+func (r *recordingReconciler) DeletePod(_ context.Context, pod internal.PodInfo) error {
+	r.deleted = append(r.deleted, pod)
+	return nil
+}
 
 func TestHandleUpdateRemovesOldIPAndSyncsNewEligiblePod(t *testing.T) {
 	r := &recordingReconciler{}
@@ -42,6 +49,8 @@ func TestHandleUpdateRemovesPodWhenOptInIsRemoved(t *testing.T) {
 
 func pod(ip string, enabled bool) *corev1.Pod {
 	annotations := map[string]string{}
-	if enabled { annotations[internal.EnableAnnotation] = "true" }
+	if enabled {
+		annotations[internal.EnableAnnotation] = "true"
+	}
 	return &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "api", Namespace: "default", UID: "pod-uid", Annotations: annotations}, Spec: corev1.PodSpec{NodeName: "node-a"}, Status: corev1.PodStatus{Phase: corev1.PodRunning, PodIP: ip}}
 }

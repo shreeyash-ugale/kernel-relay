@@ -11,9 +11,9 @@ import (
 var podPeerPattern = regexp.MustCompile(`(?m)^\d+: eth0@if(\d+): `)
 var hostLinkPattern = regexp.MustCompile(`(?m)^(\d+): ([^:@]+)@?[^:]*: `)
 
-func DiscoverHostVeth(ctx context.Context, runner CommandRunner, containerPID int) (string, error) {
+func DiscoverHostVeth(ctx context.Context, runner CommandExecutor, containerPID int) (string, error) {
 	if runner == nil {
-		runner = OSRunner{}
+		runner = OSCommandExecutor{}
 	}
 	if containerPID <= 0 {
 		return "", fmt.Errorf("container PID is required")

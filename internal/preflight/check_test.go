@@ -9,8 +9,8 @@ import (
 )
 
 func TestReportStringIncludesFailures(t *testing.T) {
-	r := Report{Items: []Item{{Name: "kernel", OK: false, Info: "missing sched_ext"}}}
-	if r.Ready() {
+	r := CheckReport{Items: []CheckResult{{Name: "kernel", OK: false, Info: "missing sched_ext"}}}
+	if r.Passed() {
 		t.Fatal("expected report to fail")
 	}
 	if got := r.String(); !strings.Contains(got, "[FAIL]") || !strings.Contains(got, "kernel") {
@@ -19,7 +19,7 @@ func TestReportStringIncludesFailures(t *testing.T) {
 }
 
 func TestCheckIsNonMutating(t *testing.T) {
-	r := Check(context.Background(), config.Default())
+	r := RunChecks(context.Background(), config.DefaultBenchmarkConfig())
 	if len(r.Items) < 5 {
 		t.Fatalf("expected environment checks, got %d", len(r.Items))
 	}

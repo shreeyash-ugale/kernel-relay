@@ -12,14 +12,14 @@ import (
 const (
 	DefaultMapRoot        = "/sys/fs/bpf/scx-direct"
 	DefaultCRIEndpoint    = "unix:///run/containerd/containerd.sock"
-	DefaultKubeconfig      = "/etc/kubernetes/kubelet.conf"
+	DefaultKubeconfig     = "/etc/kubernetes/kubelet.conf"
 	DefaultMetricsAddress = "127.0.0.1:9464"
 	DefaultReportDir      = "/var/lib/scx-direct/reports"
 	DefaultAssetDir       = "/usr/local/lib/scx-direct"
 )
 
-// ServiceConfig defines the node-local daemon contract.
-type ServiceConfig struct {
+// DaemonConfig defines the node-local daemon contract.
+type DaemonConfig struct {
 	NodeName                string        `yaml:"nodeName"`
 	XDPInterfaces           []string      `yaml:"xdpInterfaces"`
 	CRIEndpoint             string        `yaml:"criEndpoint"`
@@ -32,8 +32,8 @@ type ServiceConfig struct {
 	CPUUtilizationThreshold int           `yaml:"cpuUtilizationThreshold"`
 }
 
-func DefaultService() ServiceConfig {
-	return ServiceConfig{
+func DefaultDaemonConfig() DaemonConfig {
+	return DaemonConfig{
 		CRIEndpoint:             DefaultCRIEndpoint,
 		Kubeconfig:              DefaultKubeconfig,
 		MapRoot:                 DefaultMapRoot,
@@ -45,18 +45,18 @@ func DefaultService() ServiceConfig {
 	}
 }
 
-func Load(reader io.Reader) (ServiceConfig, error) {
-	cfg := DefaultService()
+func Load(reader io.Reader) (DaemonConfig, error) {
+	cfg := DefaultDaemonConfig()
 	if err := yaml.NewDecoder(reader).Decode(&cfg); err != nil {
-		return ServiceConfig{}, fmt.Errorf("decode service config: %w", err)
+		return DaemonConfig{}, fmt.Errorf("decode daemon config: %w", err)
 	}
 	if err := cfg.Validate(); err != nil {
-		return ServiceConfig{}, err
+		return DaemonConfig{}, err
 	}
 	return cfg, nil
 }
 
-func (c ServiceConfig) Validate() error {
+func (c DaemonConfig) Validate() error {
 	if strings.TrimSpace(c.NodeName) == "" {
 		return fmt.Errorf("nodeName is required")
 	}

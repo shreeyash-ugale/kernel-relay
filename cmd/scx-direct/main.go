@@ -20,14 +20,18 @@ const version = "0.1.0"
 
 func main() {
 	command, err := parseCommand(os.Args[1:])
-	if err != nil { fatal(err) }
+	if err != nil {
+		fatal(err)
+	}
 	switch command {
 	case "version":
 		fmt.Println(version)
 	case "check":
-		report := preflight.Check(context.Background(), config.Default())
+		report := preflight.RunChecks(context.Background(), config.DefaultBenchmarkConfig())
 		fmt.Print(report.String())
-		if !report.Ready() { os.Exit(1) }
+		if !report.Passed() {
+			os.Exit(1)
+		}
 	case "daemon":
 		runDaemon(os.Args[2:])
 	case "benchmark":
@@ -40,7 +44,9 @@ func main() {
 }
 
 func parseCommand(args []string) (string, error) {
-	if len(args) == 0 { return "", errors.New("usage: scx-direct {daemon|check|status|benchmark|cleanup|version}") }
+	if len(args) == 0 {
+		return "", errors.New("usage: scx-direct {daemon|check|status|benchmark|cleanup|version}")
+	}
 	command := args[0]
 	switch command {
 	case "daemon", "check", "status", "benchmark", "cleanup", "version":
@@ -55,21 +61,31 @@ func runDaemon(args []string) {
 	configPath := flags.String("config", "/etc/scx-direct/config.yaml", "daemon configuration path")
 	_ = flags.Parse(args)
 	file, err := os.Open(*configPath)
-	if err != nil { fatal(err) }
+	if err != nil {
+		fatal(err)
+	}
 	defer file.Close()
 	cfg, err := config.Load(file)
-	if err != nil { fatal(err) }
+	if err != nil {
+		fatal(err)
+	}
 	service, err := daemon.New(cfg)
-	if err != nil { fatal(err) }
+	if err != nil {
+		fatal(err)
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := service.Run(ctx); err != nil { fatal(err) }
+	if err := service.Run(ctx); err != nil {
+		fatal(err)
+	}
 }
 
 func runScript(path string) {
 	cmd := exec.Command("bash", path)
 	cmd.Stdout, cmd.Stderr, cmd.Stdin = os.Stdout, os.Stderr, os.Stdin
-	if err := cmd.Run(); err != nil { fatal(err) }
+	if err := cmd.Run(); err != nil {
+		fatal(err)
+	}
 }
 
 func fatal(err error) {

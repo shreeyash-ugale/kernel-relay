@@ -19,7 +19,7 @@ flowchart LR
 
 | Component | Responsibility |
 | --- | --- |
-| Go CLI | Performs non-mutating preflight checks and exposes lifecycle commands: `check`, `install-cluster`, `deploy-fixture`, `run`, `status`, `benchmark`, `stop`, and `cleanup`. |
+| Go CLI | Performs non-mutating preflight checks and exposes lifecycle commands: `daemon`, `check`, `status`, `benchmark`, `cleanup`, and `version`. |
 | Kubernetes adapter | Resolves Pod identity, IPv4 addresses, host-side veth peers, and cgroup-v2 IDs. The BPF mapping uses the leaf container cgroup inode, not the parent Pod slice. |
 | XDP informant | Attaches in generic mode to the client Pod's host-side veth. For IPv4 traffic matching a managed destination address, it writes the current CPU, timestamp, and sequence to a bounded LRU hint map, then returns `XDP_PASS`. |
 | sched_ext consumer | Reads the task's cgroup-v2 identity and accepts only a fresh hint (two-millisecond TTL). A valid hint dispatches to the selected local CPU; missing, stale, or invalid hints retain the default scheduler choice. |

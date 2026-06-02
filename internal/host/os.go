@@ -7,25 +7,40 @@ import (
 	"syscall"
 )
 
-type OSRunner struct{}
+type OSCommandExecutor struct{}
 
-func (OSRunner) Run(ctx context.Context, name string, args ...string) ([]byte, error) {
+func (OSCommandExecutor) Run(ctx context.Context, name string, args ...string) ([]byte, error) {
 	out, err := exec.CommandContext(ctx, name, args...).CombinedOutput()
-	if err != nil { return nil, fmt.Errorf("%s %v: %w: %s", name, args, err, out) }
+	if err != nil {
+		return nil, fmt.Errorf("%s %v: %w: %s", name, args, err, out)
+	}
 	return out, nil
 }
 
-func (OSRunner) Start(_ context.Context, name string, args ...string) (Process, error) {
+func (OSCommandExecutor) Start(_ context.Context, name string, args ...string) (Process, error) {
 	cmd := exec.Command(name, args...)
-	if err := cmd.Start(); err != nil { return nil, err }
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
 	return commandProcess{cmd: cmd}, nil
 }
 
 type commandProcess struct{ cmd *exec.Cmd }
+
 func (p commandProcess) Stop(ctx context.Context) error {
-	if p.cmd.Process == nil { return nil }
-	if err := p.cmd.Process.Signal(syscall.SIGINT); err != nil { return err }
+	if p.cmd.Process == nil {
+		return nil
+	}
+	if err := p.cmd.Process.Signal(syscall.SIGINT); err != nil {
+		return err
+	}
 	done := make(chan error, 1)
 	go func() { done <- p.cmd.Wait() }()
-	select { case err := <-done: return err; case <-ctx.Done(): _ = p.cmd.Process.Kill(); return ctx.Err() }
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		_ = p.cmd.Process.Kill()
+		return ctx.Err()
+	}
 }

@@ -13,29 +13,43 @@ import (
 	"github.com/shreeyash-ugale/scx-direct/internal/metrics"
 )
 
-// Service owns the node-local operational surfaces. Reconciliation and BPF
+// Daemon owns the node-local operational surfaces. Reconciliation and BPF
 // attachments are injected behind adapters so they remain independently testable.
-type Service struct {
-	config  config.ServiceConfig
+type Daemon struct {
+	config  config.DaemonConfig
 	metrics *metrics.Registry
-	host    *host.Manager
+	host    *host.AttachmentManager
 }
 
-func New(cfg config.ServiceConfig) (*Service, error) {
-	if err := cfg.Validate(); err != nil { return nil, err }
-	return &Service{config: cfg, metrics: metrics.New(), host: &host.Manager{Runner: host.OSRunner{}, State: schedulerState}}, nil
+func New(cfg config.DaemonConfig) (*Daemon, error) {
+	if err := cfg.Validate(); err != nil {
+		return nil, err
+	}
+	return &Daemon{config: cfg, metrics: metrics.New(), host: &host.AttachmentManager{Executor: host.OSCommandExecutor{}, State: schedulerState}}, nil
 }
 
-func (s *Service) Metrics() *metrics.Registry { return s.metrics }
+func (s *Daemon) Metrics() *metrics.Registry { return s.metrics }
 
-func (s *Service) Run(ctx context.Context) error {
-	if err := ctx.Err(); err != nil { return nil }
-	if err := os.MkdirAll(s.config.MapRoot, 0750); err != nil { return err }
-	if err := s.host.Start(ctx, host.Config{MapRoot: s.config.MapRoot, XDPObject: filepath.Join(s.config.AssetDir, "xdp_informant.bpf.o"), ConsumerObject: filepath.Join(s.config.AssetDir, "scx_consumer.bpf.o"), LoaderPath: filepath.Join(s.config.AssetDir, "scx_direct_loader"), Interfaces: s.config.XDPInterfaces}); err != nil { return err }
+func (s *Daemon) Run(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return nil
+	}
+	if err := os.MkdirAll(s.config.MapRoot, 0750); err != nil {
+		return err
+	}
+	if err := s.host.Start(ctx, host.AttachmentConfig{MapRoot: s.config.MapRoot, XDPObject: filepath.Join(s.config.AssetDir, "xdp_informant.bpf.o"), ConsumerObject: filepath.Join(s.config.AssetDir, "scx_consumer.bpf.o"), LoaderPath: filepath.Join(s.config.AssetDir, "scx_direct_loader"), Interfaces: s.config.XDPInterfaces}); err != nil {
+		return err
+	}
 	s.metrics.SetSchedulerEnabled(true)
-	defer func() { _ = s.host.Stop(context.Background()); s.metrics.SetSchedulerEnabled(false); _ = os.RemoveAll(s.config.MapRoot) }()
+	defer func() {
+		_ = s.host.Stop(context.Background())
+		s.metrics.SetSchedulerEnabled(false)
+		_ = os.RemoveAll(s.config.MapRoot)
+	}()
 	listener, err := net.Listen("tcp", s.config.MetricsAddress)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	server := &http.Server{Handler: s.metrics}
 	errorsCh := make(chan error, 1)
 	go func() { errorsCh <- server.Serve(listener) }()
@@ -43,10 +57,23 @@ func (s *Service) Run(ctx context.Context) error {
 	case <-ctx.Done():
 		return server.Shutdown(context.Background())
 	case err := <-errorsCh:
-		if errors.Is(err, http.ErrServerClosed) { return nil }
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
 		return err
 	}
 }
 
-func schedulerState() string { raw, err := os.ReadFile("/sys/kernel/sched_ext/state"); if err != nil { return "" }; return string(bytesTrimSpace(raw)) }
-func bytesTrimSpace(raw []byte) []byte { for len(raw) > 0 && (raw[len(raw)-1] == '\n' || raw[len(raw)-1] == ' ') { raw = raw[:len(raw)-1] }; return raw }
+func schedulerState() string {
+	raw, err := os.ReadFile("/sys/kernel/sched_ext/state")
+	if err != nil {
+		return ""
+	}
+	return string(bytesTrimSpace(raw))
+}
+func bytesTrimSpace(raw []byte) []byte {
+	for len(raw) > 0 && (raw[len(raw)-1] == '\n' || raw[len(raw)-1] == ' ') {
+		raw = raw[:len(raw)-1]
+	}
+	return raw
+}

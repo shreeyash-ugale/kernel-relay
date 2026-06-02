@@ -7,17 +7,17 @@ import (
 )
 
 type recordingMap struct {
-	key    uint32
-	value  uint64
+	key     uint32
+	value   uint64
 	deleted uint32
 }
 
-func (m *recordingMap) PutIPv4(key uint32, value uint64) error {
+func (m *recordingMap) PutPodIP(key uint32, value uint64) error {
 	m.key, m.value = key, value
 	return nil
 }
 
-func (m *recordingMap) DeleteIPv4(key uint32) error {
+func (m *recordingMap) DeletePodIP(key uint32) error {
 	m.deleted = key
 	return nil
 }
@@ -29,7 +29,7 @@ func (r fixedResolver) ResolveCgroupID(context.Context, string) (uint64, error) 
 func TestReconcilerSyncPodMapsIPv4ToCgroup(t *testing.T) {
 	updates := &recordingMap{}
 	r := Reconciler{Resolver: fixedResolver{id: 42}, Maps: updates}
-	pod := Pod{UID: "pod-uid", IP: net.ParseIP("10.42.0.7"), Phase: "Running"}
+	pod := PodInfo{UID: "pod-uid", IP: net.ParseIP("10.42.0.7"), Phase: "Running"}
 
 	if err := r.SyncPod(context.Background(), pod); err != nil {
 		t.Fatal(err)
@@ -42,7 +42,7 @@ func TestReconcilerSyncPodMapsIPv4ToCgroup(t *testing.T) {
 func TestReconcilerDeletesKnownPodAddress(t *testing.T) {
 	updates := &recordingMap{}
 	r := Reconciler{Maps: updates}
-	pod := Pod{IP: net.ParseIP("10.42.0.8")}
+	pod := PodInfo{IP: net.ParseIP("10.42.0.8")}
 
 	if err := r.DeletePod(context.Background(), pod); err != nil {
 		t.Fatal(err)
@@ -55,7 +55,7 @@ func TestReconcilerDeletesKnownPodAddress(t *testing.T) {
 func TestReconcilerSkipsUnschedulablePod(t *testing.T) {
 	updates := &recordingMap{}
 	r := Reconciler{Resolver: fixedResolver{id: 42}, Maps: updates}
-	if err := r.SyncPod(context.Background(), Pod{Phase: "Pending"}); err != nil {
+	if err := r.SyncPod(context.Background(), PodInfo{Phase: "Pending"}); err != nil {
 		t.Fatal(err)
 	}
 	if updates.value != 0 {

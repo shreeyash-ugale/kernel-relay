@@ -11,17 +11,17 @@ import (
 	"github.com/shreeyash-ugale/scx-direct/internal/config"
 )
 
-type Item struct {
+type CheckResult struct {
 	Name string
 	OK   bool
 	Info string
 }
 
-type Report struct {
-	Items []Item
+type CheckReport struct {
+	Items []CheckResult
 }
 
-func (r Report) Ready() bool {
+func (r CheckReport) Passed() bool {
 	for _, item := range r.Items {
 		if !item.OK {
 			return false
@@ -30,30 +30,30 @@ func (r Report) Ready() bool {
 	return true
 }
 
-func Check(ctx context.Context, cfg config.Config) Report {
-	items := []Item{
+func RunChecks(ctx context.Context, cfg config.BenchmarkConfig) CheckReport {
+	items := []CheckResult{
 		{Name: "os", OK: runtime.GOOS == "linux", Info: runtime.GOOS},
 		{Name: "privileged", OK: geteuid() == 0, Info: "root is required for BPF attachment"},
 	}
 	for _, command := range []string{"bpftool", "clang", "ip", "kubectl"} {
 		path, err := exec.LookPath(command)
-		items = append(items, Item{Name: command, OK: err == nil, Info: pathOrError(path, err)})
+		items = append(items, CheckResult{Name: command, OK: err == nil, Info: pathOrError(path, err)})
 	}
 	items = append(items, kernelFeatureItems(fileExists)...)
-	items = append(items, Item{Name: "bpffs", OK: directoryExists(cfg.MapDir) || directoryExists("/sys/fs/bpf"), Info: cfg.MapDir})
+	items = append(items, CheckResult{Name: "bpffs", OK: directoryExists(cfg.MapDir) || directoryExists("/sys/fs/bpf"), Info: cfg.MapDir})
 	items = append(items, commandCheck(ctx, "k3s", "--version"))
 	items = append(items, commandCheck(ctx, "uname", "-r"))
-	return Report{Items: items}
+	return CheckReport{Items: items}
 }
 
-func kernelFeatureItems(exists func(string) bool) []Item {
-	return []Item{
+func kernelFeatureItems(exists func(string) bool) []CheckResult {
+	return []CheckResult{
 		{Name: "btf", OK: exists("/sys/kernel/btf/vmlinux"), Info: "/sys/kernel/btf/vmlinux"},
 		{Name: "sched_ext", OK: exists("/sys/kernel/sched_ext/state"), Info: "/sys/kernel/sched_ext/state"},
 	}
 }
 
-func (r Report) String() string {
+func (r CheckReport) String() string {
 	var b strings.Builder
 	for _, item := range r.Items {
 		state := "FAIL"
@@ -65,17 +65,17 @@ func (r Report) String() string {
 	return b.String()
 }
 
-func commandCheck(ctx context.Context, name string, args ...string) Item {
+func commandCheck(ctx context.Context, name string, args ...string) CheckResult {
 	path, err := exec.LookPath(name)
 	if err != nil {
-		return Item{Name: name, Info: err.Error()}
+		return CheckResult{Name: name, Info: err.Error()}
 	}
 	cmd := exec.CommandContext(ctx, path, args...)
 	out, err := cmd.Output()
 	if err != nil {
-		return Item{Name: name, Info: err.Error()}
+		return CheckResult{Name: name, Info: err.Error()}
 	}
-	return Item{Name: name, OK: true, Info: strings.TrimSpace(string(out))}
+	return CheckResult{Name: name, OK: true, Info: strings.TrimSpace(string(out))}
 }
 
 func pathOrError(path string, err error) string {

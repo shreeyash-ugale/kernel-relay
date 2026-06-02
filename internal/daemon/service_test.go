@@ -8,14 +8,14 @@ import (
 )
 
 func TestNewRejectsInvalidConfig(t *testing.T) {
-	_, err := New(config.ServiceConfig{})
+	_, err := New(config.DaemonConfig{})
 	if err == nil {
 		t.Fatal("expected configuration error")
 	}
 }
 
 func TestRunStopsWhenContextCancelled(t *testing.T) {
-	cfg := config.DefaultService()
+	cfg := config.DefaultDaemonConfig()
 	cfg.NodeName = "worker-a"
 	cfg.XDPInterfaces = []string{"eth0"}
 	service, err := New(cfg)

@@ -8,7 +8,7 @@ import (
 
 const DefaultHintTTL = 2 * time.Millisecond
 
-type Config struct {
+type BenchmarkConfig struct {
 	Interface string
 	MapDir    string
 	Namespace string
@@ -17,12 +17,12 @@ type Config struct {
 	DryRun    bool
 }
 
-func Default() Config {
-	return Config{MapDir: "/sys/fs/bpf/scx-direct", Namespace: "scx-direct", HintTTL: DefaultHintTTL}
+func DefaultBenchmarkConfig() BenchmarkConfig {
+	return BenchmarkConfig{MapDir: "/sys/fs/bpf/scx-direct", Namespace: "scx-direct", HintTTL: DefaultHintTTL}
 }
 
-func Parse(args []string) (Config, string, error) {
-	cfg := Default()
+func ParseBenchmarkArgs(args []string) (BenchmarkConfig, string, error) {
+	cfg := DefaultBenchmarkConfig()
 	if len(args) == 0 {
 		return cfg, "help", nil
 	}

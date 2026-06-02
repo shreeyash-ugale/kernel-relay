@@ -7,7 +7,9 @@ import (
 
 type fixedPIDResolver struct{ pid int }
 
-func (r fixedPIDResolver) ResolvePodPID(context.Context, string) (int, error) { return r.pid, nil }
+func (r fixedPIDResolver) ResolveContainerPID(context.Context, string) (int, error) {
+	return r.pid, nil
+}
 
 func TestRuntimeCgroupResolverRejectsInvalidRuntimePID(t *testing.T) {
 	resolver := RuntimeCgroupResolver{Runtime: fixedPIDResolver{pid: 0}}

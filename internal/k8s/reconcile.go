@@ -7,25 +7,25 @@ import (
 	"net"
 )
 
-// PodCgroupResolver resolves the cgroup-v2 inode used by the BPF maps.
-type PodCgroupResolver interface {
+// WorkloadCgroupResolver resolves the cgroup-v2 inode used by the BPF maps.
+type WorkloadCgroupResolver interface {
 	ResolveCgroupID(context.Context, string) (uint64, error)
 }
 
-// IPv4Map is the minimal map contract needed by the Pod reconciler. A
+// PodIPWorkloadMap is the minimal map contract needed by the Pod reconciler. A
 // production adapter may use bpftool, cilium/ebpf, or another BPF map client.
-type IPv4Map interface {
-	PutIPv4(uint32, uint64) error
-	DeleteIPv4(uint32) error
+type PodIPWorkloadMap interface {
+	PutPodIP(uint32, uint64) error
+	DeletePodIP(uint32) error
 }
 
 // Reconciler keeps the Pod-IP-to-leaf-cgroup mapping synchronized with BPF.
 type Reconciler struct {
-	Resolver PodCgroupResolver
-	Maps     IPv4Map
+	Resolver WorkloadCgroupResolver
+	Maps     PodIPWorkloadMap
 }
 
-func (r Reconciler) SyncPod(ctx context.Context, pod Pod) error {
+func (r Reconciler) SyncPod(ctx context.Context, pod PodInfo) error {
 	if pod.Phase != "Running" || pod.IP.To4() == nil {
 		return nil
 	}
@@ -39,17 +39,17 @@ func (r Reconciler) SyncPod(ctx context.Context, pod Pod) error {
 	if id == 0 {
 		return fmt.Errorf("resolve cgroup for Pod %s: zero cgroup ID", pod.UID)
 	}
-	return r.Maps.PutIPv4(IPv4Key(pod.IP), id)
+	return r.Maps.PutPodIP(IPv4Key(pod.IP), id)
 }
 
-func (r Reconciler) DeletePod(_ context.Context, pod Pod) error {
+func (r Reconciler) DeletePod(_ context.Context, pod PodInfo) error {
 	if pod.IP.To4() == nil {
 		return nil
 	}
 	if r.Maps == nil {
 		return fmt.Errorf("IPv4 map is required")
 	}
-	return r.Maps.DeleteIPv4(IPv4Key(pod.IP))
+	return r.Maps.DeletePodIP(IPv4Key(pod.IP))
 }
 
 // IPv4Key retains IPv4's network byte order in the native-endian BPF key.

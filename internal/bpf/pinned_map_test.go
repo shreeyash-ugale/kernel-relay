@@ -15,8 +15,8 @@ func (r *recordingRunner) Run(_ context.Context, _ string, args ...string) ([]by
 
 func TestPinnedIPv4MapWritesNetworkKeyAndWorkloadValue(t *testing.T) {
 	runner := &recordingRunner{}
-	maps := PinnedIPv4Map{Root: "/sys/fs/bpf/scx-direct", Runner: runner}
-	if err := maps.PutIPv4(0x07002a0a, 42); err != nil {
+	maps := PinnedPodIPMap{Root: "/sys/fs/bpf/scx-direct", Executor: runner}
+	if err := maps.PutPodIP(0x07002a0a, 42); err != nil {
 		t.Fatal(err)
 	}
 	joined := strings.Join(runner.args, " ")

@@ -1,11 +1,11 @@
 package topology
 
-type Reason string
+type PlacementReason string
 
 const (
-	Hint            Reason = "hint"
-	NUMAFallback    Reason = "numa_fallback"
-	DefaultFallback Reason = "default_fallback"
+	Hint            PlacementReason = "hint"
+	NUMAFallback    PlacementReason = "numa_fallback"
+	DefaultFallback PlacementReason = "default_fallback"
 )
 
 type CPU struct {
@@ -14,14 +14,14 @@ type CPU struct {
 	Utilization int
 }
 
-type Selection struct {
+type CPUSelection struct {
 	CPU    int
-	Reason Reason
+	Reason PlacementReason
 }
 
 // Select preserves locality when the hint is usable and falls back to the
 // least-loaded CPU in the same NUMA node before using the scheduler default.
-func Select(hintedCPU int, cpus []CPU, threshold, defaultCPU int) Selection {
+func SelectCPU(hintedCPU int, cpus []CPU, threshold, defaultCPU int) CPUSelection {
 	var hinted *CPU
 	for i := range cpus {
 		if cpus[i].ID == hintedCPU {
@@ -30,10 +30,10 @@ func Select(hintedCPU int, cpus []CPU, threshold, defaultCPU int) Selection {
 		}
 	}
 	if hinted == nil {
-		return Selection{CPU: defaultCPU, Reason: DefaultFallback}
+		return CPUSelection{CPU: defaultCPU, Reason: DefaultFallback}
 	}
 	if hinted.Utilization < threshold {
-		return Selection{CPU: hinted.ID, Reason: Hint}
+		return CPUSelection{CPU: hinted.ID, Reason: Hint}
 	}
 	var best *CPU
 	for i := range cpus {
@@ -46,7 +46,7 @@ func Select(hintedCPU int, cpus []CPU, threshold, defaultCPU int) Selection {
 		}
 	}
 	if best != nil {
-		return Selection{CPU: best.ID, Reason: NUMAFallback}
+		return CPUSelection{CPU: best.ID, Reason: NUMAFallback}
 	}
-	return Selection{CPU: defaultCPU, Reason: DefaultFallback}
+	return CPUSelection{CPU: defaultCPU, Reason: DefaultFallback}
 }

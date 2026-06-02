@@ -6,13 +6,13 @@ import (
 	"os/exec"
 )
 
-type CommandRunner interface {
+type CommandExecutor interface {
 	Run(context.Context, string, ...string) ([]byte, error)
 }
 
-type OSRunner struct{}
+type OSCommandExecutor struct{}
 
-func (OSRunner) Run(ctx context.Context, name string, args ...string) ([]byte, error) {
+func (OSCommandExecutor) Run(ctx context.Context, name string, args ...string) ([]byte, error) {
 	out, err := exec.CommandContext(ctx, name, args...).CombinedOutput()
 	if err != nil {
 		return nil, fmt.Errorf("%s %v: %w: %s", name, args, err, out)
@@ -20,20 +20,20 @@ func (OSRunner) Run(ctx context.Context, name string, args ...string) ([]byte, e
 	return out, nil
 }
 
-// PinnedIPv4Map updates the shared XDP-to-sched_ext map through bpftool.
-type PinnedIPv4Map struct {
-	Root   string
-	Runner CommandRunner
+// PinnedPodIPMap updates the shared XDP-to-sched_ext map through bpftool.
+type PinnedPodIPMap struct {
+	Root     string
+	Executor CommandExecutor
 }
 
-func (m PinnedIPv4Map) PutIPv4(key uint32, cgroupID uint64) error {
+func (m PinnedPodIPMap) PutPodIP(key uint32, cgroupID uint64) error {
 	return m.update(context.Background(), "update", key, cgroupID)
 }
 
-func (m PinnedIPv4Map) DeleteIPv4(key uint32) error {
-	runner := m.Runner
+func (m PinnedPodIPMap) DeletePodIP(key uint32) error {
+	runner := m.Executor
 	if runner == nil {
-		runner = OSRunner{}
+		runner = OSCommandExecutor{}
 	}
 	args := []string{"map", "delete", "pinned", m.path(), "key", "hex"}
 	args = append(args, bytes32(key)...)
@@ -41,10 +41,10 @@ func (m PinnedIPv4Map) DeleteIPv4(key uint32) error {
 	return err
 }
 
-func (m PinnedIPv4Map) update(ctx context.Context, operation string, key uint32, cgroupID uint64) error {
-	runner := m.Runner
+func (m PinnedPodIPMap) update(ctx context.Context, operation string, key uint32, cgroupID uint64) error {
+	runner := m.Executor
 	if runner == nil {
-		runner = OSRunner{}
+		runner = OSCommandExecutor{}
 	}
 	args := []string{"map", operation, "pinned", m.path(), "key", "hex"}
 	args = append(args, bytes32(key)...)
@@ -54,7 +54,7 @@ func (m PinnedIPv4Map) update(ctx context.Context, operation string, key uint32,
 	return err
 }
 
-func (m PinnedIPv4Map) path() string { return m.Root + "/pod_ip_to_workload" }
+func (m PinnedPodIPMap) path() string { return m.Root + "/pod_ip_to_workload" }
 func bytes32(value uint32) []string {
 	return []string{fmt.Sprintf("%02x", byte(value)), fmt.Sprintf("%02x", byte(value>>8)), fmt.Sprintf("%02x", byte(value>>16)), fmt.Sprintf("%02x", byte(value>>24))}
 }
