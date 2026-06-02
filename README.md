@@ -1,10 +1,24 @@
-# SCX Direct
+# Kernel Relay: Kubernetes Node Scheduler using eBPF
 
-SCX Direct is a Linux node scheduling tool for Kubernetes workloads on containerd. It combines generic XDP traffic telemetry with Linux `sched_ext` to place managed work near the CPU that most recently handled its traffic.
+Kernel Relay is a Linux node scheduling tool for Kubernetes workloads on containerd. It combines generic XDP traffic telemetry with Linux `sched_ext` to place managed work near the CPU that most recently handled its traffic.
 
 The service is node-local. Workloads opt in with a Pod annotation, cgroup v2 supplies workload identity, and Prometheus metrics stay on localhost.
 
-> SCX Direct changes host scheduling and network attachment state. Install it only on nodes operated by trusted administrators, and validate it in a representative environment before wider use.
+> Kernel Relay changes host scheduling and network attachment state. Install it only on nodes operated by trusted administrators, and validate it in a representative environment before wider use.
+
+## Core concepts
+
+**CPU scheduling** decides which CPU runs a task when the task is ready to do work. The Linux kernel normally makes that decision without Kernel Relay.
+
+**XDP** is a small program that runs early when Linux receives a network packet. Kernel Relay uses XDP only to observe the CPU that received a packet. It does not drop, redirect, delay, or modify the packet.
+
+**A hint** is a short record with three values: the CPU that received recent traffic, the time of that observation, and a sequence number. It is a preference, not a command. Kernel Relay uses a hint only when it is fresh and the selected CPU is not busy.
+
+**sched_ext** is Linux's programmable scheduling interface. It lets Kernel Relay provide a CPU preference for managed tasks while preserving the kernel's default choice as the final fallback.
+
+**A cgroup** is the kernel identity used for a container's processes. Kernel Relay uses cgroup v2 IDs to associate a scheduled task with the workload that owns its network hint.
+
+**NUMA** describes systems where groups of CPUs have their own local memory. When a hinted CPU is busy, Kernel Relay first looks for a lower-load CPU in the same NUMA node.
 
 ## How it works
 
@@ -33,20 +47,20 @@ The data path maps Pod IPs and container cgroups to a stable workload key. The w
 | CPU limit | At most 256 online CPUs |
 | Privileges | Root plus BPF, network-admin, performance-monitoring, and scheduler capabilities |
 
-SCX Direct manages one node. It is not a multi-node control plane or a reusable scheduling library.
+Kernel Relay manages one node. It is not a multi-node control plane or a reusable scheduling library.
 
 ## Install
 
 Verify the release checksum and signature before installation.
 
 ```bash
-tar -xzf scx-direct_0.1.0_linux_amd64.tar.gz
-cd scx-direct_0.1.0_linux_amd64
+tar -xzf kernel-relay_0.1.0_linux_amd64.tar.gz
+cd kernel-relay_0.1.0_linux_amd64
 sudo ./install.sh
-sudoedit /etc/scx-direct/config.yaml
-sudo scx-direct check
-sudo systemctl enable --now scx-direct
-sudo scx-direct status
+sudoedit /etc/kernel-relay/config.yaml
+sudo kernel-relay check
+sudo systemctl enable --now kernel-relay
+sudo kernel-relay status
 ```
 
 The service pins its maps, starts `sched_ext`, confirms that it is enabled, and then attaches generic XDP only to approved interfaces. Shutdown reverses that order.
@@ -58,14 +72,14 @@ Only explicitly annotated Pods are eligible:
 ```yaml
 metadata:
   annotations:
-    scx-direct.io/enabled: "true"
+    kernel-relay.io/enabled: "true"
 ```
 
 The Pod must be Ready and scheduled on the node managed by that service instance.
 
 ## Configuration
 
-SCX Direct reads `/etc/scx-direct/config.yaml` by default.
+Kernel Relay reads `/etc/kernel-relay/config.yaml` by default.
 
 | Field | Default | Purpose |
 | --- | --- | --- |
@@ -73,22 +87,22 @@ SCX Direct reads `/etc/scx-direct/config.yaml` by default.
 | `xdpInterfaces` | required | Explicit host interfaces approved for generic XDP attachment. |
 | `kubeconfig` | `/etc/kubernetes/kubelet.conf` | Kubernetes client configuration. |
 | `criEndpoint` | `unix:///run/containerd/containerd.sock` | containerd CRI endpoint. |
-| `mapRoot` | `/sys/fs/bpf/scx-direct` | Pinned BPF map directory. |
+| `mapRoot` | `/sys/fs/bpf/kernel-relay` | Pinned BPF map directory. |
 | `metricsAddress` | `127.0.0.1:9464` | Local Prometheus listener. |
-| `reportDir` | `/var/lib/scx-direct/reports` | Benchmark evidence directory. |
+| `reportDir` | `/var/lib/kernel-relay/reports` | Benchmark evidence directory. |
 | `hintTTL` | `2ms` | Maximum age of a CPU hint. |
 | `cpuUtilizationThreshold` | `80` | Busy-CPU threshold for fallback placement. |
 
-Use only interfaces approved by your operator. SCX Direct never attaches XDP to every interface or every Pod veth automatically.
+Use only interfaces approved by your operator. Kernel Relay never attaches XDP to every interface or every Pod veth automatically.
 
 ## Operations
 
 ```bash
-sudo scx-direct check                 # validate the node
-sudo scx-direct status                # scheduler, map, and XDP state
-sudo systemctl restart scx-direct
-sudo systemctl stop scx-direct
-sudo scx-direct cleanup               # restore host state if needed
+sudo kernel-relay check                 # validate the node
+sudo kernel-relay status                # scheduler, map, and XDP state
+sudo systemctl restart kernel-relay
+sudo systemctl stop kernel-relay
+sudo kernel-relay cleanup               # restore host state if needed
 ```
 
 ## Observability
@@ -102,8 +116,8 @@ Keep the listener local. Use a controlled collector or proxy when metrics must l
 Benchmarking is separate from the always-on service. Stop the service before running a paired baseline and enabled sample:
 
 ```bash
-sudo systemctl stop scx-direct
-sudo scx-direct benchmark
+sudo systemctl stop kernel-relay
+sudo kernel-relay benchmark
 ```
 
 The benchmark preserves raw `perf` output, BPF hint and statistic dumps, CSV and JSON summaries, and loader logs. The validated AMD event is `l2_cache_misses_from_dc_misses`; it is an L2-miss event, not an LLC-miss alias.
@@ -117,7 +131,7 @@ The validated environment is an Ubuntu 24.04.4 x86_64 KVM guest running kernel
 The following paired sample used 40 Pod-to-Pod HTTP requests and ten-second
 `perf` windows:
 
-| Counter | Default scheduler | SCX Direct | Recorded change |
+| Counter | Default scheduler | Kernel Relay | Recorded change |
 | --- | ---: | ---: | ---: |
 | L1 data-cache load misses | 305,301 | 307,526 | +0.7% |
 | L1 instruction-cache load misses | 175,272 | 177,441 | +1.2% |
@@ -125,7 +139,9 @@ The following paired sample used 40 Pod-to-Pod HTTP requests and ten-second
 | CPU migrations | 0 | 40 | +40 |
 | Fresh XDP-to-sched_ext hint hits | 0 | 80 | +80 |
 
-The enabled sample recorded 80 fresh handoff hints. Its cleanup detached XDP,
+The enabled sample recorded 80 fresh handoff hints. A fresh hit means the
+scheduler found a recent XDP record for the workload and used its CPU
+preference. Its cleanup detached XDP,
 unregistered `sched_ext`, removed pinned maps, and deleted the temporary Pods.
 The project also verifies Go tests, Staticcheck, ShellCheck, BPF compilation,
 loader startup, and scheduler restoration on the validated environment.
@@ -161,4 +177,4 @@ CI runs Go tests, `go vet`, Staticcheck, ShellCheck, and release assembly. Tag r
 
 ## Contributing and security
 
-SCX Direct is licensed under [Apache-2.0](LICENSE). Read [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and the [Code of Conduct](CODE_OF_CONDUCT.md) before contributing or reporting a vulnerability.
+Kernel Relay is licensed under [Apache-2.0](LICENSE). Read [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and the [Code of Conduct](CODE_OF_CONDUCT.md) before contributing or reporting a vulnerability.
