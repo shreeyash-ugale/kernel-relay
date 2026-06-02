@@ -110,6 +110,30 @@ The benchmark preserves raw `perf` output, BPF hint and statistic dumps, CSV and
 
 See [benchmarking](docs/benchmarking.md) and [benchmark results](docs/benchmark-results.md).
 
+## Validation snapshot
+
+The validated environment is an Ubuntu 24.04.4 x86_64 KVM guest running kernel
+`7.0.3-070003-generic`, k3s with containerd, cgroup v2, BTF, and `sched_ext`.
+The following paired sample used 40 Pod-to-Pod HTTP requests and ten-second
+`perf` windows:
+
+| Counter | Default scheduler | SCX Direct | Recorded change |
+| --- | ---: | ---: | ---: |
+| L1 data-cache load misses | 305,301 | 307,526 | +0.7% |
+| L1 instruction-cache load misses | 175,272 | 177,441 | +1.2% |
+| L2 misses from L1 data-cache misses | 243,478 | 243,994 | +0.2% |
+| CPU migrations | 0 | 40 | +40 |
+| Fresh XDP-to-sched_ext hint hits | 0 | 80 | +80 |
+
+The enabled sample recorded 80 fresh handoff hints. Its cleanup detached XDP,
+unregistered `sched_ext`, removed pinned maps, and deleted the temporary Pods.
+The project also verifies Go tests, Staticcheck, ShellCheck, BPF compilation,
+loader startup, and scheduler restoration on the validated environment.
+
+The complete environment record, raw-event guidance, and reproduction command
+are available in [benchmark results](docs/benchmark-results.md) and the
+[target environment record](docs/target-environment.md).
+
 ## Development
 
 Build on a supported Linux node with Go 1.25 or later, Clang, libbpf, libelf, bpftool, and suitable kernel headers.
