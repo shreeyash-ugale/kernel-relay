@@ -5,8 +5,11 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 
 	"github.com/shreeyash-ugale/scx-direct/internal/config"
+	"github.com/shreeyash-ugale/scx-direct/internal/host"
 	"github.com/shreeyash-ugale/scx-direct/internal/metrics"
 )
 
@@ -15,17 +18,22 @@ import (
 type Service struct {
 	config  config.ServiceConfig
 	metrics *metrics.Registry
+	host    *host.Manager
 }
 
 func New(cfg config.ServiceConfig) (*Service, error) {
 	if err := cfg.Validate(); err != nil { return nil, err }
-	return &Service{config: cfg, metrics: metrics.New()}, nil
+	return &Service{config: cfg, metrics: metrics.New(), host: &host.Manager{Runner: host.OSRunner{}, State: schedulerState}}, nil
 }
 
 func (s *Service) Metrics() *metrics.Registry { return s.metrics }
 
 func (s *Service) Run(ctx context.Context) error {
 	if err := ctx.Err(); err != nil { return nil }
+	if err := os.MkdirAll(s.config.MapRoot, 0750); err != nil { return err }
+	if err := s.host.Start(ctx, host.Config{MapRoot: s.config.MapRoot, XDPObject: filepath.Join(s.config.AssetDir, "xdp_informant.bpf.o"), ConsumerObject: filepath.Join(s.config.AssetDir, "scx_consumer.bpf.o"), LoaderPath: filepath.Join(s.config.AssetDir, "scx_direct_loader"), Interfaces: s.config.XDPInterfaces}); err != nil { return err }
+	s.metrics.SetSchedulerEnabled(true)
+	defer func() { _ = s.host.Stop(context.Background()); s.metrics.SetSchedulerEnabled(false); _ = os.RemoveAll(s.config.MapRoot) }()
 	listener, err := net.Listen("tcp", s.config.MetricsAddress)
 	if err != nil { return err }
 	server := &http.Server{Handler: s.metrics}
@@ -39,3 +47,6 @@ func (s *Service) Run(ctx context.Context) error {
 		return err
 	}
 }
+
+func schedulerState() string { raw, err := os.ReadFile("/sys/kernel/sched_ext/state"); if err != nil { return "" }; return string(bytesTrimSpace(raw)) }
+func bytesTrimSpace(raw []byte) []byte { for len(raw) > 0 && (raw[len(raw)-1] == '\n' || raw[len(raw)-1] == ' ') { raw = raw[:len(raw)-1] }; return raw }

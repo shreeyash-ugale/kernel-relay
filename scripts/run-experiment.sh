@@ -94,7 +94,8 @@ sample_perf() {
 
 sample_perf "$REPORT_DIR/baseline.perf"
 
-bpftool map update pinned "$MAP_DIR/pod_ip_to_cgroup" key hex "$key" value hex "$value"
+bpftool map update pinned "$MAP_DIR/pod_ip_to_workload" key hex "$key" value hex "$value"
+bpftool map update pinned "$MAP_DIR/leaf_cgroup_to_workload" key hex "$value" value hex "$value"
 "$ROOT/build/scx_direct_loader" "$ROOT/build/scx_consumer.bpf.o" "$MAP_DIR" >"$REPORT_DIR/scheduler.log" 2>&1 &
 loader=$!
 sleep 2
@@ -102,7 +103,7 @@ sleep 2
 bpftool net attach xdpgeneric pinned "$MAP_DIR/xdp/xdp_informant" dev "$veth"
 
 sample_perf "$REPORT_DIR/enabled.perf"
-bpftool -j map dump pinned "$MAP_DIR/cgroup_traffic_hints" >"$REPORT_DIR/hints.json"
+bpftool -j map dump pinned "$MAP_DIR/workload_traffic_hints" >"$REPORT_DIR/hints.json"
 bpftool -j map dump pinned "$MAP_DIR/scheduler_stats" >"$REPORT_DIR/stats.json"
 echo "fresh_hint_hits=$(jq '[.[] | select(.formatted.key == 1) | .formatted.values[].value] | add' "$REPORT_DIR/stats.json")" | tee "$REPORT_DIR/summary.txt"
 echo "source_veth=$veth target_ip=$target_ip workload_cgroup=$cgroup_id" | tee -a "$REPORT_DIR/summary.txt"

@@ -17,6 +17,7 @@ func TestNewRejectsInvalidConfig(t *testing.T) {
 func TestRunStopsWhenContextCancelled(t *testing.T) {
 	cfg := config.DefaultService()
 	cfg.NodeName = "worker-a"
+	cfg.XDPInterfaces = []string{"eth0"}
 	service, err := New(cfg)
 	if err != nil {
 		t.Fatal(err)

@@ -1,0 +1,24 @@
+package host
+
+import (
+	"context"
+	"testing"
+)
+
+type fakeProcess struct{ stopped bool }
+func (p *fakeProcess) Stop(context.Context) error { p.stopped = true; return nil }
+
+type fakeRunner struct { commands [][]string; process *fakeProcess }
+func (r *fakeRunner) Run(_ context.Context, name string, args ...string) ([]byte, error) { r.commands = append(r.commands, append([]string{name}, args...)); return nil, nil }
+func (r *fakeRunner) Start(_ context.Context, _ string, _ ...string) (Process, error) { return r.process, nil }
+
+func TestManagerStopsInReverseAttachmentOrder(t *testing.T) {
+	p := &fakeProcess{}
+	r := &fakeRunner{process: p}
+	m := Manager{Runner: r, State: func() string { return "enabled" }}
+	if err := m.Start(context.Background(), Config{MapRoot: "/maps", XDPObject: "xdp.o", ConsumerObject: "scx.o", LoaderPath: "loader", Interfaces: []string{"eth0", "eth1"}}); err != nil { t.Fatal(err) }
+	if err := m.Stop(context.Background()); err != nil { t.Fatal(err) }
+	if !p.stopped { t.Fatal("loader was not stopped") }
+	if len(r.commands) != 5 { t.Fatalf("commands=%v", r.commands) }
+	if got := r.commands[4]; got[len(got)-1] != "eth0" { t.Fatalf("detach order=%v", got) }
+}

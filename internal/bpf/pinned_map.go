@@ -54,7 +54,7 @@ func (m PinnedIPv4Map) update(ctx context.Context, operation string, key uint32,
 	return err
 }
 
-func (m PinnedIPv4Map) path() string { return m.Root + "/pod_ip_to_cgroup" }
+func (m PinnedIPv4Map) path() string { return m.Root + "/pod_ip_to_workload" }
 func bytes32(value uint32) []string {
 	return []string{fmt.Sprintf("%02x", byte(value)), fmt.Sprintf("%02x", byte(value>>8)), fmt.Sprintf("%02x", byte(value>>16)), fmt.Sprintf("%02x", byte(value>>24))}
 }

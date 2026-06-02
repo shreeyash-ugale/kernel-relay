@@ -8,7 +8,14 @@ struct {
 	__uint(max_entries, 65536);
 	__type(key, __u64);
 	__type(value, struct traffic_hint);
-} cgroup_traffic_hints SEC(".maps");
+} workload_traffic_hints SEC(".maps");
+
+struct {
+	__uint(type, BPF_MAP_TYPE_HASH);
+	__uint(max_entries, 65536);
+	__type(key, __u64);
+	__type(value, __u64);
+} leaf_cgroup_to_workload SEC(".maps");
 
 struct {
 	__uint(type, BPF_MAP_TYPE_PERCPU_ARRAY);
@@ -67,22 +74,37 @@ static __always_inline __u32 threshold(void)
 	return config && config->utilization_threshold ? config->utilization_threshold : 80;
 }
 
+struct numa_scan {
+	__u32 numa_node;
+	__u32 max_utilization;
+	__u32 best_utilization;
+	__s32 selected;
+};
+
+static long select_same_numa_cpu(__u32 cpu, void *data)
+{
+	struct numa_scan *scan = data;
+	struct cpu_policy *policy = bpf_map_lookup_elem(&cpu_policy, &cpu);
+	if (!policy || !policy->online || policy->numa_node != scan->numa_node ||
+	    policy->utilization_pct >= scan->max_utilization)
+		return 0;
+	if (policy->utilization_pct < scan->best_utilization) {
+		scan->selected = cpu;
+		scan->best_utilization = policy->utilization_pct;
+	}
+	return 0;
+}
+
 static __always_inline __s32 same_numa_cpu(__u32 numa_node, __u32 max_utilization)
 {
-	__s32 selected = -1;
-	__u32 best_utilization = 101;
-	#pragma unroll
-	for (__u32 cpu = 0; cpu < SCX_DIRECT_MAX_CPUS; cpu++) {
-		struct cpu_policy *policy = bpf_map_lookup_elem(&cpu_policy, &cpu);
-		if (!policy || !policy->online || policy->numa_node != numa_node ||
-		    policy->utilization_pct >= max_utilization)
-			continue;
-		if (policy->utilization_pct < best_utilization) {
-			selected = cpu;
-			best_utilization = policy->utilization_pct;
-		}
-	}
-	return selected;
+	struct numa_scan scan = {
+		.numa_node = numa_node,
+		.max_utilization = max_utilization,
+		.best_utilization = 101,
+		.selected = -1,
+	};
+	bpf_loop(SCX_DIRECT_MAX_CPUS, select_same_numa_cpu, &scan, 0);
+	return scan.selected;
 }
 
 s32 BPF_STRUCT_OPS(scx_direct_select_cpu, struct task_struct *p, s32 prev_cpu,
@@ -94,7 +116,13 @@ s32 BPF_STRUCT_OPS(scx_direct_select_cpu, struct task_struct *p, s32 prev_cpu,
 	__u64 cgroup_id = cgroup ? BPF_CORE_READ(cgroup, kn, id) : 0;
 	if (cgroup)
 		bpf_cgroup_release(cgroup);
-	struct traffic_hint *hint = bpf_map_lookup_elem(&cgroup_traffic_hints, &cgroup_id);
+	__u64 *workload_id = bpf_map_lookup_elem(&leaf_cgroup_to_workload, &cgroup_id);
+	if (!workload_id) {
+		bump(REASON_MISSING);
+		emit_event(p, cgroup_id, 0, cpu, REASON_MISSING);
+		return cpu;
+	}
+	struct traffic_hint *hint = bpf_map_lookup_elem(&workload_traffic_hints, workload_id);
 	if (!hint) {
 		bump(REASON_MISSING);
 		emit_event(p, cgroup_id, 0, cpu, REASON_MISSING);

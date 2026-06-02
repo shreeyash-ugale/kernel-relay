@@ -15,16 +15,19 @@ const (
 	DefaultKubeconfig      = "/etc/kubernetes/kubelet.conf"
 	DefaultMetricsAddress = "127.0.0.1:9464"
 	DefaultReportDir      = "/var/lib/scx-direct/reports"
+	DefaultAssetDir       = "/usr/local/lib/scx-direct"
 )
 
 // ServiceConfig defines the node-local daemon contract.
 type ServiceConfig struct {
 	NodeName                string        `yaml:"nodeName"`
+	XDPInterfaces           []string      `yaml:"xdpInterfaces"`
 	CRIEndpoint             string        `yaml:"criEndpoint"`
 	Kubeconfig              string        `yaml:"kubeconfig"`
 	MapRoot                 string        `yaml:"mapRoot"`
 	MetricsAddress          string        `yaml:"metricsAddress"`
 	ReportDir               string        `yaml:"reportDir"`
+	AssetDir                string        `yaml:"assetDir"`
 	HintTTL                 time.Duration `yaml:"hintTTL"`
 	CPUUtilizationThreshold int           `yaml:"cpuUtilizationThreshold"`
 }
@@ -36,6 +39,7 @@ func DefaultService() ServiceConfig {
 		MapRoot:                 DefaultMapRoot,
 		MetricsAddress:          DefaultMetricsAddress,
 		ReportDir:               DefaultReportDir,
+		AssetDir:                DefaultAssetDir,
 		HintTTL:                 DefaultHintTTL,
 		CPUUtilizationThreshold: 80,
 	}
@@ -56,6 +60,14 @@ func (c ServiceConfig) Validate() error {
 	if strings.TrimSpace(c.NodeName) == "" {
 		return fmt.Errorf("nodeName is required")
 	}
+	if len(c.XDPInterfaces) == 0 {
+		return fmt.Errorf("xdpInterfaces is required")
+	}
+	for _, device := range c.XDPInterfaces {
+		if strings.TrimSpace(device) == "" {
+			return fmt.Errorf("xdpInterfaces must not contain empty values")
+		}
+	}
 	if c.MapRoot != DefaultMapRoot && !strings.HasPrefix(c.MapRoot, DefaultMapRoot+"/") {
 		return fmt.Errorf("mapRoot must be within %s", DefaultMapRoot)
 	}
@@ -67,6 +79,9 @@ func (c ServiceConfig) Validate() error {
 	}
 	if c.MetricsAddress == "" {
 		return fmt.Errorf("metricsAddress is required")
+	}
+	if strings.TrimSpace(c.AssetDir) == "" {
+		return fmt.Errorf("assetDir is required")
 	}
 	if c.HintTTL <= 0 {
 		return fmt.Errorf("hintTTL must be positive")

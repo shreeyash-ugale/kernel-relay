@@ -12,14 +12,21 @@ struct {
 	__uint(max_entries, 65536);
 	__type(key, __u32);
 	__type(value, __u64);
-} pod_ip_to_cgroup SEC(".maps");
+} pod_ip_to_workload SEC(".maps");
+
+struct {
+	__uint(type, BPF_MAP_TYPE_HASH);
+	__uint(max_entries, 65536);
+	__type(key, __u64);
+	__type(value, __u64);
+} leaf_cgroup_to_workload SEC(".maps");
 
 struct {
 	__uint(type, BPF_MAP_TYPE_LRU_HASH);
 	__uint(max_entries, 65536);
 	__type(key, __u64);
 	__type(value, struct traffic_hint);
-} cgroup_traffic_hints SEC(".maps");
+} workload_traffic_hints SEC(".maps");
 
 struct {
 	__uint(type, BPF_MAP_TYPE_PERCPU_ARRAY);
@@ -69,18 +76,18 @@ int xdp_informant(struct xdp_md *ctx)
 		return XDP_PASS;
 
 	__u32 dst = ip->daddr;
-	__u64 *cgroup_id = bpf_map_lookup_elem(&pod_ip_to_cgroup, &dst);
-	if (!cgroup_id)
+	__u64 *workload_id = bpf_map_lookup_elem(&pod_ip_to_workload, &dst);
+	if (!workload_id)
 		return XDP_PASS;
 
 	struct traffic_hint hint = {
 		.cpu = bpf_get_smp_processor_id(),
 		.timestamp_ns = bpf_ktime_get_ns(),
 	};
-	struct traffic_hint *previous = bpf_map_lookup_elem(&cgroup_traffic_hints, cgroup_id);
+	struct traffic_hint *previous = bpf_map_lookup_elem(&workload_traffic_hints, workload_id);
 	if (previous)
 		hint.sequence = previous->sequence + 1;
-	bpf_map_update_elem(&cgroup_traffic_hints, cgroup_id, &hint, BPF_ANY);
+	bpf_map_update_elem(&workload_traffic_hints, workload_id, &hint, BPF_ANY);
 	bump(0);
 	return XDP_PASS;
 }

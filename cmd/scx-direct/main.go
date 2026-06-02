@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"strings"
+	"syscall"
 
 	"github.com/shreeyash-ugale/scx-direct/internal/config"
 	"github.com/shreeyash-ugale/scx-direct/internal/daemon"
@@ -59,7 +61,9 @@ func runDaemon(args []string) {
 	if err != nil { fatal(err) }
 	service, err := daemon.New(cfg)
 	if err != nil { fatal(err) }
-	if err := service.Run(context.Background()); err != nil { fatal(err) }
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := service.Run(ctx); err != nil { fatal(err) }
 }
 
 func runScript(path string) {
