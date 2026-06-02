@@ -1,34 +1,126 @@
 # SCX Direct
 
-SCX Direct is a Linux node service that combines generic XDP traffic telemetry
-with sched_ext CPU placement for opt-in Kubernetes workloads running on
-containerd. It manages one node at a time, uses cgroup-v2 workload identity,
-and exports node-local Prometheus metrics.
+SCX Direct is a Linux node scheduling tool for Kubernetes workloads on containerd. It combines generic XDP traffic telemetry with Linux `sched_ext` to place managed work near the CPU that most recently handled its traffic.
+
+The service is node-local. Workloads opt in with a Pod annotation, cgroup v2 supplies workload identity, and Prometheus metrics stay on localhost.
+
+> SCX Direct changes host scheduling and network attachment state. Install it only on nodes operated by trusted administrators, and validate it in a representative environment before wider use.
+
+## How it works
+
+```mermaid
+flowchart LR
+  Traffic[IPv4 traffic] --> XDP[Generic XDP informant]
+  XDP --> Maps[Pinned BPF maps]
+  Pod[Opt-in Pod task] --> SCX[sched_ext policy]
+  Maps --> SCX
+  SCX --> CPU[Selected CPU or kernel fallback]
+  Service[Node service] --> Maps
+  Service --> Metrics[Prometheus on localhost]
+```
+
+XDP records the receive CPU as a short-lived hint. When a managed task wakes, the `sched_ext` policy uses a fresh hint when the CPU is below the configured threshold. It otherwise selects a lower-load CPU in the same NUMA node, then uses the kernel's default `sched_ext` choice. Missing, stale, invalid, and overloaded hints always retain a runnable fallback path.
+
+The data path maps Pod IPs and container cgroups to a stable workload key. The workload key owns the latest CPU hint. This lets application containers in one Pod share network-locality data while retaining container-level cgroup identity.
 
 ## Supported platform
 
-Linux amd64 with cgroup v2, BTF, sched_ext, generic XDP, Kubernetes with
-containerd, and a maximum of 256 online CPUs. k3s is supported through its
-containerd runtime.
+| Requirement | Support |
+| --- | --- |
+| Architecture | Linux amd64 |
+| Runtime | Kubernetes with containerd CRI; k3s supported |
+| Kernel | cgroup v2, BTF, `sched_ext`, generic XDP, and `bpf_loop` |
+| CPU limit | At most 256 online CPUs |
+| Privileges | Root plus BPF, network-admin, performance-monitoring, and scheduler capabilities |
 
-## Quick start
+SCX Direct manages one node. It is not a multi-node control plane or a reusable scheduling library.
+
+## Install
+
+Verify the release checksum and signature before installation.
 
 ```bash
 tar -xzf scx-direct_0.1.0_linux_amd64.tar.gz
+cd scx-direct_0.1.0_linux_amd64
 sudo ./install.sh
 sudoedit /etc/scx-direct/config.yaml
-sudo systemctl enable --now scx-direct
 sudo scx-direct check
+sudo systemctl enable --now scx-direct
 sudo scx-direct status
 ```
 
-Enable a workload explicitly:
+The service pins its maps, starts `sched_ext`, confirms that it is enabled, and then attaches generic XDP only to approved interfaces. Shutdown reverses that order.
+
+## Enable a workload
+
+Only explicitly annotated Pods are eligible:
 
 ```yaml
 metadata:
   annotations:
     scx-direct.io/enabled: "true"
 ```
+
+The Pod must be Ready and scheduled on the node managed by that service instance.
+
+## Configuration
+
+SCX Direct reads `/etc/scx-direct/config.yaml` by default.
+
+| Field | Default | Purpose |
+| --- | --- | --- |
+| `nodeName` | required | Kubernetes node managed by this instance. |
+| `xdpInterfaces` | required | Explicit host interfaces approved for generic XDP attachment. |
+| `kubeconfig` | `/etc/kubernetes/kubelet.conf` | Kubernetes client configuration. |
+| `criEndpoint` | `unix:///run/containerd/containerd.sock` | containerd CRI endpoint. |
+| `mapRoot` | `/sys/fs/bpf/scx-direct` | Pinned BPF map directory. |
+| `metricsAddress` | `127.0.0.1:9464` | Local Prometheus listener. |
+| `reportDir` | `/var/lib/scx-direct/reports` | Benchmark evidence directory. |
+| `hintTTL` | `2ms` | Maximum age of a CPU hint. |
+| `cpuUtilizationThreshold` | `80` | Busy-CPU threshold for fallback placement. |
+
+Use only interfaces approved by your operator. SCX Direct never attaches XDP to every interface or every Pod veth automatically.
+
+## Operations
+
+```bash
+sudo scx-direct check                 # validate the node
+sudo scx-direct status                # scheduler, map, and XDP state
+sudo systemctl restart scx-direct
+sudo systemctl stop scx-direct
+sudo scx-direct cleanup               # restore host state if needed
+```
+
+## Observability
+
+Prometheus text metrics are available at `http://127.0.0.1:9464/metrics`. The service exports scheduler state, managed-workload count, hint outcome counters, and operational failure counters.
+
+Keep the listener local. Use a controlled collector or proxy when metrics must leave the node.
+
+## Benchmarking
+
+Benchmarking is separate from the always-on service. Stop the service before running a paired baseline and enabled sample:
+
+```bash
+sudo systemctl stop scx-direct
+sudo scx-direct benchmark
+```
+
+The benchmark preserves raw `perf` output, BPF hint and statistic dumps, CSV and JSON summaries, and loader logs. The validated AMD event is `l2_cache_misses_from_dc_misses`; it is an L2-miss event, not an LLC-miss alias.
+
+See [benchmarking](docs/benchmarking.md) and [benchmark results](docs/benchmark-results.md).
+
+## Development
+
+Build on a supported Linux node with Go 1.25 or later, Clang, libbpf, libelf, bpftool, and suitable kernel headers.
+
+```bash
+go test ./...
+make build bpf loader
+make acceptance
+```
+
+CI runs Go tests, `go vet`, Staticcheck, ShellCheck, and release assembly. Tag releases produce Linux amd64 artifacts, checksums, an SBOM, and keyless Cosign signatures.
 
 ## Documentation
 
@@ -43,12 +135,6 @@ metadata:
 - [Release process](docs/release.md)
 - [Design rationale](docs/design-rationale.md)
 
-## Development
+## Contributing and security
 
-```bash
-go test ./...
-make build bpf loader
-```
-
-SCX Direct is licensed under Apache-2.0. See [LICENSE](LICENSE),
-[CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md).
+SCX Direct is licensed under [Apache-2.0](LICENSE). Read [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and the [Code of Conduct](CODE_OF_CONDUCT.md) before contributing or reporting a vulnerability.
