@@ -1,8 +1,8 @@
 apiVersion: v1
 kind: Pod
 metadata:
-  name: scx-direct-client
-  namespace: scx-direct
+  name: kernel-relay-client
+  namespace: kernel-relay
 spec:
   restartPolicy: Never
   containers:

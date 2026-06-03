@@ -17,7 +17,7 @@ func TestParsePerfStatCapturesAvailableAndUnsupportedCounters(t *testing.T) {
 }
 
 func TestBenchmarkReportWritesJSONAndCSV(t *testing.T) {
-	report := BenchmarkReport{Runs: []BenchmarkRun{{Name: "enabled", Scheduler: "scx_direct", FreshHintHits: 80, Metrics: map[string]Metric{"cpu-migrations": {Count: 41}}}}}
+	report := BenchmarkReport{Runs: []BenchmarkRun{{Name: "enabled", Scheduler: "kernel_relay", FreshHintHits: 80, Metrics: map[string]Metric{"cpu-migrations": {Count: 41}}}}}
 	jsonBody, err := report.JSON()
 	if err != nil || !strings.Contains(string(jsonBody), "fresh_hint_hits") {
 		t.Fatalf("json = %s, err = %v", jsonBody, err)

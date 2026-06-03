@@ -15,7 +15,7 @@ func TestRegistryExportsPrometheusMetrics(t *testing.T) {
 	response := httptest.NewRecorder()
 	r.ServeHTTP(response, httptest.NewRequest("GET", "/metrics", nil))
 	body := response.Body.String()
-	for _, want := range []string{"scx_direct_scheduler_enabled 1", "scx_direct_managed_pods 3", "scx_direct_hints_total{result=\"hit\"} 1"} {
+	for _, want := range []string{"kernel_relay_scheduler_enabled 1", "kernel_relay_managed_pods 3", "kernel_relay_hints_total{result=\"hit\"} 1"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("missing %q in %s", want, body)
 		}

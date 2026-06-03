@@ -6,7 +6,7 @@ test:
 	$(GO) test ./...
 
 build:
-	$(GO) build -o bin/scx-direct ./cmd/scx-direct
+	$(GO) build -o bin/kernel-relay ./cmd/kernel-relay
 
 bpf:
 	bash scripts/build-bpf.sh

@@ -18,7 +18,7 @@ type BenchmarkConfig struct {
 }
 
 func DefaultBenchmarkConfig() BenchmarkConfig {
-	return BenchmarkConfig{MapDir: "/sys/fs/bpf/scx-direct", Namespace: "scx-direct", HintTTL: DefaultHintTTL}
+	return BenchmarkConfig{MapDir: "/sys/fs/bpf/kernel-relay", Namespace: "kernel-relay", HintTTL: DefaultHintTTL}
 }
 
 func ParseBenchmarkArgs(args []string) (BenchmarkConfig, string, error) {
@@ -31,7 +31,7 @@ func ParseBenchmarkArgs(args []string) (BenchmarkConfig, string, error) {
 	fs.StringVar(&cfg.Interface, "interface", "", "interface for generic XDP attachment")
 	fs.StringVar(&cfg.MapDir, "map-dir", cfg.MapDir, "bpffs directory for shared maps")
 	fs.StringVar(&cfg.Namespace, "namespace", cfg.Namespace, "Kubernetes namespace")
-	fs.StringVar(&cfg.PodName, "pod", "scx-direct-fixture", "fixture Pod name")
+	fs.StringVar(&cfg.PodName, "pod", "kernel-relay-fixture", "fixture Pod name")
 	fs.DurationVar(&cfg.HintTTL, "hint-ttl", cfg.HintTTL, "maximum hint age")
 	fs.BoolVar(&cfg.DryRun, "dry-run", false, "do not mutate external state")
 	if err := fs.Parse(args[1:]); err != nil {

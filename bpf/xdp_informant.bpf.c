@@ -1,11 +1,11 @@
 #include "vmlinux.h"
 #include <bpf/bpf_helpers.h>
 #include <bpf/bpf_endian.h>
-#include "scx_direct.h"
+#include "kernel_relay.h"
 
 char LICENSE[] SEC("license") = "GPL";
 
-#define SCX_DIRECT_ETH_P_IP 0x0800
+#define KERNEL_RELAY_ETH_P_IP 0x0800
 
 struct {
 	__uint(type, BPF_MAP_TYPE_HASH);
@@ -42,7 +42,7 @@ struct {
 
 struct {
 	__uint(type, BPF_MAP_TYPE_ARRAY);
-	__uint(max_entries, SCX_DIRECT_MAX_CPUS);
+	__uint(max_entries, KERNEL_RELAY_MAX_CPUS);
 	__type(key, __u32);
 	__type(value, struct cpu_policy);
 } cpu_policy SEC(".maps");
@@ -68,7 +68,7 @@ int xdp_informant(struct xdp_md *ctx)
 	void *data = (void *)(long)ctx->data;
 	void *data_end = (void *)(long)ctx->data_end;
 	struct ethhdr *eth = data;
-	if ((void *)(eth + 1) > data_end || eth->h_proto != bpf_htons(SCX_DIRECT_ETH_P_IP))
+	if ((void *)(eth + 1) > data_end || eth->h_proto != bpf_htons(KERNEL_RELAY_ETH_P_IP))
 		return XDP_PASS;
 
 	struct iphdr *ip = (void *)(eth + 1);

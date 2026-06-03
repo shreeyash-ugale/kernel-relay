@@ -1,4 +1,4 @@
-module github.com/shreeyash-ugale/scx-direct
+module github.com/shreeyash-ugale/kernel-relay
 
 go 1.25
 

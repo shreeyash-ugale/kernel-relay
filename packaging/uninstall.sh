@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-systemctl disable --now scx-direct.service 2>/dev/null || true
-rm -f /etc/systemd/system/scx-direct.service /usr/local/bin/scx-direct
-rm -rf /usr/local/lib/scx-direct
+systemctl disable --now kernel-relay.service 2>/dev/null || true
+rm -f /etc/systemd/system/kernel-relay.service /usr/local/bin/kernel-relay
+rm -rf /usr/local/lib/kernel-relay
 systemctl daemon-reload

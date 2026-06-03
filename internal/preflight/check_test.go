@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shreeyash-ugale/scx-direct/internal/config"
+	"github.com/shreeyash-ugale/kernel-relay/internal/config"
 )
 
 func TestReportStringIncludesFailures(t *testing.T) {

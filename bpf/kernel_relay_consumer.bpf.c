@@ -1,5 +1,5 @@
 #include "scx_compat.bpf.h"
-#include "scx_direct.h"
+#include "kernel_relay.h"
 
 char LICENSE[] SEC("license") = "GPL";
 
@@ -31,7 +31,7 @@ struct {
 
 struct {
 	__uint(type, BPF_MAP_TYPE_ARRAY);
-	__uint(max_entries, SCX_DIRECT_MAX_CPUS);
+	__uint(max_entries, KERNEL_RELAY_MAX_CPUS);
 	__type(key, __u32);
 	__type(value, struct cpu_policy);
 } cpu_policy SEC(".maps");
@@ -103,11 +103,11 @@ static __always_inline __s32 same_numa_cpu(__u32 numa_node, __u32 max_utilizatio
 		.best_utilization = 101,
 		.selected = -1,
 	};
-	bpf_loop(SCX_DIRECT_MAX_CPUS, select_same_numa_cpu, &scan, 0);
+	bpf_loop(KERNEL_RELAY_MAX_CPUS, select_same_numa_cpu, &scan, 0);
 	return scan.selected;
 }
 
-s32 BPF_STRUCT_OPS(scx_direct_select_cpu, struct task_struct *p, s32 prev_cpu,
+s32 BPF_STRUCT_OPS(kernel_relay_select_cpu, struct task_struct *p, s32 prev_cpu,
 			   u64 wake_flags)
 {
 	bool direct = false;
@@ -130,13 +130,13 @@ s32 BPF_STRUCT_OPS(scx_direct_select_cpu, struct task_struct *p, s32 prev_cpu,
 	}
 
 	__u64 now = bpf_ktime_get_ns();
-	if (now < hint->timestamp_ns || now - hint->timestamp_ns > SCX_DIRECT_HINT_TTL_NS) {
+	if (now < hint->timestamp_ns || now - hint->timestamp_ns > KERNEL_RELAY_HINT_TTL_NS) {
 		bump(REASON_STALE);
 		emit_event(p, cgroup_id, hint, cpu, REASON_STALE);
 		return cpu;
 	}
 
-	if (hint->cpu >= SCX_DIRECT_MAX_CPUS) {
+	if (hint->cpu >= KERNEL_RELAY_MAX_CPUS) {
 		bump(REASON_INVALID_CPU);
 		emit_event(p, cgroup_id, hint, cpu, REASON_INVALID_CPU);
 		return cpu;
@@ -168,26 +168,26 @@ s32 BPF_STRUCT_OPS(scx_direct_select_cpu, struct task_struct *p, s32 prev_cpu,
 	return hint->cpu;
 }
 
-void BPF_STRUCT_OPS(scx_direct_enqueue, struct task_struct *p, u64 enq_flags)
+void BPF_STRUCT_OPS(kernel_relay_enqueue, struct task_struct *p, u64 enq_flags)
 {
 	scx_bpf_dsq_insert(p, SCX_DSQ_GLOBAL, SCX_SLICE_DFL, enq_flags);
 }
 
-s32 BPF_STRUCT_OPS(scx_direct_init)
+s32 BPF_STRUCT_OPS(kernel_relay_init)
 {
 	return 0;
 }
 
-void BPF_STRUCT_OPS(scx_direct_exit, struct scx_exit_info *ei)
+void BPF_STRUCT_OPS(kernel_relay_exit, struct scx_exit_info *ei)
 {
 	(void)ei;
 }
 
 SEC(".struct_ops.link")
-struct sched_ext_ops scx_direct_ops = {
-	.select_cpu = (void *)scx_direct_select_cpu,
-	.enqueue = (void *)scx_direct_enqueue,
-	.init = (void *)scx_direct_init,
-	.exit = (void *)scx_direct_exit,
-	.name = "scx_direct",
+struct sched_ext_ops kernel_relay_ops = {
+	.select_cpu = (void *)kernel_relay_select_cpu,
+	.enqueue = (void *)kernel_relay_enqueue,
+	.init = (void *)kernel_relay_init,
+	.exit = (void *)kernel_relay_exit,
+	.name = "kernel_relay",
 };

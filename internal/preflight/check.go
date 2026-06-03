@@ -8,7 +8,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/shreeyash-ugale/scx-direct/internal/config"
+	"github.com/shreeyash-ugale/kernel-relay/internal/config"
 )
 
 type CheckResult struct {

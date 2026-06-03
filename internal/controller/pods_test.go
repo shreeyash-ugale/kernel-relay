@@ -8,7 +8,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	internal "github.com/shreeyash-ugale/scx-direct/internal/k8s"
+	internal "github.com/shreeyash-ugale/kernel-relay/internal/k8s"
 )
 
 type recordingReconciler struct{ synced, deleted []internal.PodInfo }

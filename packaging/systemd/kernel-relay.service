@@ -1,14 +1,14 @@
 [Unit]
-Description=SCX Direct Kubernetes node scheduling service
+Description=Kernel Relay Kubernetes node scheduler using eBPF
 After=network-online.target containerd.service
 Wants=network-online.target
 
 [Service]
 Type=simple
 User=root
-ExecStartPre=/usr/local/bin/scx-direct check
-ExecStart=/usr/local/bin/scx-direct daemon --config /etc/scx-direct/config.yaml
-ExecStop=/usr/local/bin/scx-direct cleanup
+ExecStartPre=/usr/local/bin/kernel-relay check
+ExecStart=/usr/local/bin/kernel-relay daemon --config /etc/kernel-relay/config.yaml
+ExecStop=/usr/local/bin/kernel-relay cleanup
 Restart=on-failure
 RestartSec=5
 StartLimitIntervalSec=60
@@ -17,7 +17,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectHome=true
 ProtectSystem=full
-ReadWritePaths=/sys/fs/bpf /var/lib/scx-direct
+ReadWritePaths=/sys/fs/bpf /var/lib/kernel-relay
 CapabilityBoundingSet=CAP_BPF CAP_NET_ADMIN CAP_PERFMON CAP_SYS_ADMIN
 AmbientCapabilities=CAP_BPF CAP_NET_ADMIN CAP_PERFMON CAP_SYS_ADMIN
 

@@ -9,7 +9,7 @@ import (
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/tools/cache"
 
-	internal "github.com/shreeyash-ugale/scx-direct/internal/k8s"
+	internal "github.com/shreeyash-ugale/kernel-relay/internal/k8s"
 )
 
 type PodSynchronizer interface {

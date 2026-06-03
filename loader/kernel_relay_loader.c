@@ -1,4 +1,5 @@
 #include <bpf/libbpf.h>
+#include <bpf/bpf.h>
 #include <errno.h>
 #include <limits.h>
 #include <signal.h>
@@ -38,8 +39,8 @@ static int reuse_pinned_maps(struct bpf_object *obj, const char *map_dir)
 
 int main(int argc, char **argv)
 {
-	const char *path = argc > 1 ? argv[1] : "build/scx_consumer.bpf.o";
-	const char *map_dir = argc > 2 ? argv[2] : "/sys/fs/bpf/scx-direct";
+	const char *path = argc > 1 ? argv[1] : "build/kernel_relay_consumer.bpf.o";
+	const char *map_dir = argc > 2 ? argv[2] : "/sys/fs/bpf/kernel-relay";
 	struct bpf_object *obj = NULL;
 	struct bpf_link *link = NULL;
 	int err;
@@ -62,9 +63,9 @@ int main(int argc, char **argv)
 		bpf_object__close(obj);
 		return 1;
 	}
-	struct bpf_map *ops = bpf_object__find_map_by_name(obj, "scx_direct_ops");
+	struct bpf_map *ops = bpf_object__find_map_by_name(obj, "kernel_relay_ops");
 	if (!ops) {
-		fprintf(stderr, "missing struct_ops map scx_direct_ops\n");
+		fprintf(stderr, "missing struct_ops map kernel_relay_ops\n");
 		bpf_object__close(obj);
 		return 1;
 	}
@@ -78,12 +79,12 @@ int main(int argc, char **argv)
 
 	signal(SIGINT, on_signal);
 	signal(SIGTERM, on_signal);
-	printf("scx_direct enabled\n");
+	printf("kernel_relay enabled\n");
 	while (!exiting)
 		sleep(1);
 
 	bpf_link__destroy(link);
 	bpf_object__close(obj);
-	printf("scx_direct disabled\n");
+	printf("kernel_relay disabled\n");
 	return 0;
 }

@@ -10,12 +10,12 @@ import (
 )
 
 const (
-	DefaultMapRoot        = "/sys/fs/bpf/scx-direct"
+	DefaultMapRoot        = "/sys/fs/bpf/kernel-relay"
 	DefaultCRIEndpoint    = "unix:///run/containerd/containerd.sock"
 	DefaultKubeconfig     = "/etc/kubernetes/kubelet.conf"
 	DefaultMetricsAddress = "127.0.0.1:9464"
-	DefaultReportDir      = "/var/lib/scx-direct/reports"
-	DefaultAssetDir       = "/usr/local/lib/scx-direct"
+	DefaultReportDir      = "/var/lib/kernel-relay/reports"
+	DefaultAssetDir       = "/usr/local/lib/kernel-relay"
 )
 
 // DaemonConfig defines the node-local daemon contract.

@@ -7,8 +7,8 @@ cd "$root"
 go test ./...
 ./scripts/build-bpf.sh
 make -C loader
-sudo ./bin/scx-direct check
-sudo ./bin/scx-direct benchmark
-sudo ./bin/scx-direct status
+sudo ./bin/kernel-relay check
+sudo ./bin/kernel-relay benchmark
+sudo ./bin/kernel-relay status
 test "$(cat /sys/kernel/sched_ext/state)" = disabled
-test ! -e /sys/fs/bpf/scx-direct
+test ! -e /sys/fs/bpf/kernel-relay

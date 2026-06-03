@@ -11,9 +11,9 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/shreeyash-ugale/scx-direct/internal/config"
-	"github.com/shreeyash-ugale/scx-direct/internal/daemon"
-	"github.com/shreeyash-ugale/scx-direct/internal/preflight"
+	"github.com/shreeyash-ugale/kernel-relay/internal/config"
+	"github.com/shreeyash-ugale/kernel-relay/internal/daemon"
+	"github.com/shreeyash-ugale/kernel-relay/internal/preflight"
 )
 
 const version = "0.1.0"
@@ -45,7 +45,7 @@ func main() {
 
 func parseCommand(args []string) (string, error) {
 	if len(args) == 0 {
-		return "", errors.New("usage: scx-direct {daemon|check|status|benchmark|cleanup|version}")
+		return "", errors.New("usage: kernel-relay {daemon|check|status|benchmark|cleanup|version}")
 	}
 	command := args[0]
 	switch command {
@@ -58,7 +58,7 @@ func parseCommand(args []string) (string, error) {
 
 func runDaemon(args []string) {
 	flags := flag.NewFlagSet("daemon", flag.ExitOnError)
-	configPath := flags.String("config", "/etc/scx-direct/config.yaml", "daemon configuration path")
+	configPath := flags.String("config", "/etc/kernel-relay/config.yaml", "daemon configuration path")
 	_ = flags.Parse(args)
 	file, err := os.Open(*configPath)
 	if err != nil {

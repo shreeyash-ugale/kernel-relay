@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/shreeyash-ugale/scx-direct/internal/config"
+	"github.com/shreeyash-ugale/kernel-relay/internal/config"
 )
 
 func TestNewRejectsInvalidConfig(t *testing.T) {

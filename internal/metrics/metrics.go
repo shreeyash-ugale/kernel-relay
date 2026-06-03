@@ -41,10 +41,10 @@ func (r *Registry) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
 	if r.schedulerEnabled {
 		value = 1
 	}
-	fmt.Fprintf(w, "scx_direct_scheduler_enabled %d\n", value)
-	fmt.Fprintf(w, "scx_direct_managed_pods %d\n", r.managedPods)
-	writeCounters(w, "scx_direct_hints_total", "result", r.hints)
-	writeCounters(w, "scx_direct_failures_total", "operation", r.failures)
+	fmt.Fprintf(w, "kernel_relay_scheduler_enabled %d\n", value)
+	fmt.Fprintf(w, "kernel_relay_managed_pods %d\n", r.managedPods)
+	writeCounters(w, "kernel_relay_hints_total", "result", r.hints)
+	writeCounters(w, "kernel_relay_failures_total", "operation", r.failures)
 }
 
 func writeCounters(w http.ResponseWriter, name, label string, counters map[string]uint64) {
