@@ -124,31 +124,48 @@ The benchmark preserves raw `perf` output, BPF hint and statistic dumps, CSV and
 
 See [benchmarking](docs/benchmarking.md) and [benchmark results](docs/benchmark-results.md).
 
+## Trade-offs
+
+Kernel Relay adds a host-level BPF, XDP, and sched_ext control path. That
+requires privileged access, a supported Linux kernel, operator-managed cleanup,
+and ongoing observability.
+
+The policy favors recent network locality. It may increase CPU migrations when
+traffic moves between CPUs, and a successful hint handoff does not guarantee a
+cache, latency, or throughput improvement for every workload. The published
+study reports these costs alongside the measured counters.
+
+Kernel Relay is deliberately node-local and hardware-aware. Results from the
+validated environment do not automatically apply to other kernels, CPUs, CNIs,
+network paths, or applications. See the full [design rationale and
+trade-offs](docs/design-rationale.md).
+
 ## Validation snapshot
 
-The validated environment is an Ubuntu 24.04.4 x86_64 KVM guest running kernel
-`7.0.3-070003-generic`, k3s with containerd, cgroup v2, BTF, and `sched_ext`.
-The following paired sample used 40 Pod-to-Pod HTTP requests and ten-second
-`perf` windows:
+The published study comprises ten paired 90-second samples on an Ubuntu
+24.04.4 x86_64 KVM guest running kernel `7.0.3-070003-generic`, k3s with
+containerd, cgroup v2, BTF, and `sched_ext`. HTTP traffic ran throughout each
+baseline and enabled window.
 
-| Counter | Default scheduler | Kernel Relay | Recorded change |
-| --- | ---: | ---: | ---: |
-| L1 data-cache load misses | 305,301 | 307,526 | +0.7% |
-| L1 instruction-cache load misses | 175,272 | 177,441 | +1.2% |
-| L2 misses from L1 data-cache misses | 243,478 | 243,994 | +0.2% |
-| CPU migrations | 0 | 40 | +40 |
-| Fresh XDP-to-sched_ext hint hits | 0 | 80 | +80 |
+| Median across ten samples | Default scheduler | Kernel Relay |
+| --- | ---: | ---: |
+| Successful HTTP requests/s | 233 | 231 |
+| Response bytes/s | 143,630 | 142,300 |
+| Fresh XDP-to-sched_ext handoffs | — | 41,649 |
+| L1 data-cache load misses | 124,590,903 | 144,296,160 |
+| L1 instruction-cache load misses | 76,578,967 | 85,331,632 |
+| L2 misses from L1 data-cache misses | 102,968,476 | 117,980,393 |
+| CPU migrations | 19 | 16,204 |
 
-The enabled sample recorded 80 fresh handoff hints. A fresh hit means the
-scheduler found a recent XDP record for the workload and used its CPU
-preference. Its cleanup detached XDP,
-unregistered `sched_ext`, removed pinned maps, and deleted the temporary Pods.
-The project also verifies Go tests, Staticcheck, ShellCheck, BPF compilation,
-loader startup, and scheduler restoration on the validated environment.
+All enabled samples recorded fresh XDP-to-sched_ext handoffs. The study
+verified loader-before-XDP ordering and, after every repetition, detached XDP,
+unregistered `sched_ext`, removed pinned maps, and deleted temporary Pods.
+The final inspection found the scheduler disabled and no test state remaining.
 
-The complete environment record, raw-event guidance, and reproduction command
-are available in [benchmark results](docs/benchmark-results.md) and the
-[target environment record](docs/target-environment.md).
+The complete per-run traffic record, ranges, exact event names, environment
+record, and reproduction command are available in [benchmark
+results](docs/benchmark-results.md) and the [target environment
+record](docs/target-environment.md).
 
 ## Development
 

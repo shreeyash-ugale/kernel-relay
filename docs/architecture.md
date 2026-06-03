@@ -1,14 +1,14 @@
-# SCX Direct architecture
+# Kernel Relay architecture
 
-SCX Direct is a Linux node scheduling service that uses the recent network
+Kernel Relay is a Linux node scheduling service that uses the recent network
 receive CPU as a short-lived scheduling hint for opt-in Kubernetes workloads.
 Hints use a two-millisecond TTL and guide task placement through sched_ext.
 
 ```mermaid
 flowchart LR
   Client[Client Pod] -->|HTTP ingress| XDP[XDP informant on client host veth]
-  XDP -->|destination IP to cgroup ID| IPMap[pod_ip_to_cgroup]
-  XDP -->|CPU timestamp sequence| HintMap[cgroup_traffic_hints]
+  XDP -->|destination IP to workload key| IPMap[pod_ip_to_workload]
+  XDP -->|CPU timestamp sequence| HintMap[workload_traffic_hints]
   Task[Fixture Pod task wakeup] --> SCX[sched_ext consumer]
   HintMap --> SCX
   SCX -->|select CPU or default fallback| Kernel[Linux scheduler dispatch]
@@ -29,10 +29,10 @@ flowchart LR
 ## Safety boundaries
 
 - Generic XDP is attached only after sched_ext is enabled. If scheduler setup fails, the exit trap detaches XDP and removes test state.
-- The benchmark refuses a `MAP_DIR` outside `/sys/fs/bpf/scx-direct` to prevent an accidental broad deletion.
+- The benchmark refuses a `MAP_DIR` outside `/sys/fs/bpf/kernel-relay` to prevent an accidental broad deletion.
 - The runner discovers the client host veth dynamically from the container network namespace. Do not hard-code veth names.
 - Reports distinguish unsupported perf events from zero counts. Event names are part of the experiment configuration.
-- Cleanup restores the normal scheduler. Verify it with `sudo scx-direct status`.
+- Cleanup restores the normal scheduler. Verify it with `sudo kernel-relay status`.
 
 ## Operational flow
 

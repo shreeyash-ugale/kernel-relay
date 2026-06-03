@@ -5,7 +5,7 @@ Validated in the reference environment on 2026-11-07:
 - Host and architecture: x86_64, Ubuntu 24.04.4 LTS.
 - Kernel and config: `7.0.3-070003-generic`; BPF, BPF syscall, BTF, and sched_ext enabled.
 - BTF present: `/sys/kernel/btf/vmlinux`.
-- sched_ext state/ops: `scx_direct` loaded successfully; returned to `disabled` on cleanup.
+- sched_ext state/ops: `kernel_relay` loaded successfully; returned to `disabled` on cleanup.
 - cgroup mode: cgroup v2.
 - k3s version: v1.37.2+k3s1, single-node containerd runtime.
 - CNI/backend: k3s default CNI bridge; source Pod host-veth generic XDP capture.
