@@ -1,9 +1,9 @@
 # Kernel Relay benchmark results
 
-## Published study
+## 90-second validation study
 
-This record contains ten paired, 90-second measurements collected on the
-validated environment on 2026-11-08. Each pair ran the same Pod-to-Pod HTTP
+This record contains 10 paired, 90-second measurements collected on the
+validated environment. Each pair ran the same Pod-to-Pod HTTP
 workload first with the default scheduler and then with Kernel Relay enabled.
 Traffic ran for the complete perf window in both samples.
 
@@ -17,8 +17,8 @@ Traffic ran for the complete perf window in both samples.
 | Window | 90 seconds per sample |
 | Perf binary | `/usr/lib/linux-tools/6.8.0-149-generic/perf` |
 
-The complete per-run application traffic record is published in
-[traffic.csv](benchmarks/2026-11-08-90s-study/traffic.csv). It contains no
+The complete per-run application traffic record is available in
+[traffic.csv](benchmarks/90-second-10-run-study/traffic.csv). It contains no
 Pod IPs, PIDs, cgroup IDs, host names, interface names, or internal paths.
 
 ## Application traffic
@@ -39,7 +39,7 @@ the scheduler.
 ## Hardware counters
 
 The table reports the exact perf event names captured by the host. Values are
-per 90-second sample and shown as minimum / median / maximum across ten runs.
+per 90-second sample and shown as minimum / median / maximum across 10 runs.
 
 | Perf event | Default scheduler | Kernel Relay |
 | --- | ---: | ---: |
@@ -54,11 +54,10 @@ event.
 
 ## Lifecycle verification
 
-For all ten repetitions, the benchmark required the sched_ext loader before
+For all 10 repetitions, the benchmark required the sched_ext loader before
 XDP attachment. After each enabled sample it detached XDP, terminated the
-loader, removed pinned maps, and deleted the two temporary Pods. The final
-study manifest records `completed_at=2026-11-08T08:46:09Z`; final inspection
-found sched_ext disabled, the map root absent, and no temporary Pods.
+loader, removed pinned maps, and deleted the two temporary Pods. Final
+inspection found sched_ext disabled, the map root absent, and no temporary Pods.
 
 ## Reproduce
 

@@ -132,7 +132,7 @@ and ongoing observability.
 
 The policy favors recent network locality. It may increase CPU migrations when
 traffic moves between CPUs, and a successful hint handoff does not guarantee a
-cache, latency, or throughput improvement for every workload. The published
+cache, latency, or throughput improvement for every workload. The validation
 study reports these costs alongside the measured counters.
 
 Kernel Relay is deliberately node-local and hardware-aware. Results from the
@@ -142,12 +142,12 @@ trade-offs](docs/design-rationale.md).
 
 ## Validation snapshot
 
-The published study comprises ten paired 90-second samples on an Ubuntu
+The validation study comprises 10 paired 90-second samples on an Ubuntu
 24.04.4 x86_64 KVM guest running kernel `7.0.3-070003-generic`, k3s with
 containerd, cgroup v2, BTF, and `sched_ext`. HTTP traffic ran throughout each
 baseline and enabled window.
 
-| Median across ten samples | Default scheduler | Kernel Relay |
+| Median across 10 samples | Default scheduler | Kernel Relay |
 | --- | ---: | ---: |
 | Successful HTTP requests/s | 233 | 231 |
 | Response bytes/s | 143,630 | 142,300 |

@@ -30,5 +30,5 @@ a different CPU than the kernel would have selected without Kernel Relay.
 
 The benchmark measures one workload pattern on one validated node. Its results
 do not establish performance for other CPUs, CNIs, kernels, network paths, or
-application protocols. Operators should repeat the published protocol under
+application protocols. Operators should repeat the documented protocol under
 their own workload and capacity conditions before deployment.

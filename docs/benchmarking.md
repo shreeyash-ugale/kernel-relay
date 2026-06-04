@@ -7,7 +7,7 @@ configuration comparable within a repetition.
 
 ## Validation protocol
 
-The published study uses ten independent repetitions. Each repetition has:
+The validation study uses 10 independent repetitions. Each repetition has:
 
 1. A 90-second default-scheduler sample.
 2. A 90-second Kernel Relay sample.
@@ -48,8 +48,8 @@ traffic.csv.
 Fresh hint hits show that the XDP-to-scheduler handoff occurred for managed
 workloads. They do not, by themselves, establish a cache or latency benefit.
 Interpret cache events alongside throughput, CPU migrations, event support, and
-the full range across all ten repetitions.
+the full range across all 10 repetitions.
 
-Detailed published summaries contain only sanitized aggregate data. The raw
+Detailed summaries contain only sanitized aggregate data. The raw
 reports remain available in the validated environment for audit and
 reproduction.
