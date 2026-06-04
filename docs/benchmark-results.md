@@ -26,11 +26,11 @@ Pod IPs, PIDs, cgroup IDs, host names, interface names, or internal paths.
 These are successful HTTP application requests and response bytes per second,
 not NIC line rate.
 
-| Metric | Default scheduler, min / median / max | Kernel Relay, min / median / max |
-| --- | ---: | ---: |
-| Requests/s | 231 / 233 / 235 | 229 / 231 / 232 |
-| Response bytes/s | 142,229 / 143,630 / 144,716 | 140,903 / 142,300 / 143,049 |
-| Fresh XDP-to-sched_ext hints | — | 41,240 / 41,649 / 41,868 |
+| Metric | Default scheduler, min / median / max | Kernel Relay, min / median / max | Median difference |
+| --- | ---: | ---: | ---: |
+| Requests/s | 231 / 233 / 235 | 229 / 231 / 232 | -0.86% |
+| Response bytes/s | 142,229 / 143,630 / 144,716 | 140,903 / 142,300 / 143,049 | -0.93% |
+| Fresh XDP-to-sched_ext hints | — | 41,240 / 41,649 / 41,868 | N/A |
 
 Every enabled sample recorded fresh handoffs. A fresh handoff is the policy
 event where a managed workload has a recent XDP CPU observation available to
@@ -41,12 +41,12 @@ the scheduler.
 The table reports the exact perf event names captured by the host. Values are
 per 90-second sample and shown as minimum / median / maximum across 10 runs.
 
-| Perf event | Default scheduler | Kernel Relay |
-| --- | ---: | ---: |
-| `L1-dcache-load-misses` | 118,492,124 / 124,590,903 / 132,595,659 | 134,416,587 / 144,296,160 / 153,106,970 |
-| `L1-icache-load-misses` | 75,315,658 / 76,578,967 / 77,279,162 | 84,646,121 / 85,331,632 / 86,098,515 |
-| `l2_cache_misses_from_dc_misses` | 98,411,168 / 102,968,476 / 107,030,331 | 114,592,985 / 117,980,393 / 122,966,135 |
-| `cpu-migrations` | 13 / 19 / 25 | 15,790 / 16,204 / 16,574 |
+| Perf event | Default scheduler | Kernel Relay | Median difference |
+| --- | ---: | ---: | ---: |
+| `L1-dcache-load-misses` | 118,492,124 / 124,590,903 / 132,595,659 | 134,416,587 / 144,296,160 / 153,106,970 | +15.82% |
+| `L1-icache-load-misses` | 75,315,658 / 76,578,967 / 77,279,162 | 84,646,121 / 85,331,632 / 86,098,515 | +11.43% |
+| `l2_cache_misses_from_dc_misses` | 98,411,168 / 102,968,476 / 107,030,331 | 114,592,985 / 117,980,393 / 122,966,135 | +14.58% |
+| `cpu-migrations` | 13 / 19 / 25 | 15,790 / 16,204 / 16,574 | +87,489.19% |
 
 `l2_cache_misses_from_dc_misses` is the supported AMD L2 event in this
 environment. It is reported as an L2 event; it is not labelled as an LLC

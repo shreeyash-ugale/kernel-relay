@@ -147,15 +147,15 @@ The validation study comprises 10 paired 90-second samples on an Ubuntu
 containerd, cgroup v2, BTF, and `sched_ext`. HTTP traffic ran throughout each
 baseline and enabled window.
 
-| Median across 10 samples | Default scheduler | Kernel Relay |
-| --- | ---: | ---: |
-| Successful HTTP requests/s | 233 | 231 |
-| Response bytes/s | 143,630 | 142,300 |
-| Fresh XDP-to-sched_ext handoffs | — | 41,649 |
-| L1 data-cache load misses | 124,590,903 | 144,296,160 |
-| L1 instruction-cache load misses | 76,578,967 | 85,331,632 |
-| L2 misses from L1 data-cache misses | 102,968,476 | 117,980,393 |
-| CPU migrations | 19 | 16,204 |
+| Median across 10 samples | Default scheduler | Kernel Relay | Difference |
+| --- | ---: | ---: | ---: |
+| Successful HTTP requests/s | 233 | 231 | -0.86% |
+| Response bytes/s | 143,630 | 142,300 | -0.93% |
+| Fresh XDP-to-sched_ext handoffs | — | 41,649 | N/A |
+| L1 data-cache load misses | 124,590,903 | 144,296,160 | +15.82% |
+| L1 instruction-cache load misses | 76,578,967 | 85,331,632 | +11.43% |
+| L2 misses from L1 data-cache misses | 102,968,476 | 117,980,393 | +14.58% |
+| CPU migrations | 19 | 16,204 | +87,489.19% |
 
 All enabled samples recorded fresh XDP-to-sched_ext handoffs. The study
 verified loader-before-XDP ordering and, after every repetition, detached XDP,
