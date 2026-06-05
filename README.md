@@ -130,42 +130,20 @@ Kernel Relay adds a host-level BPF, XDP, and sched_ext control path. That
 requires privileged access, a supported Linux kernel, operator-managed cleanup,
 and ongoing observability.
 
-The policy favors recent network locality. It may increase CPU migrations when
-traffic moves between CPUs, and a successful hint handoff does not guarantee a
-cache, latency, or throughput improvement for every workload. The validation
-study reports these costs alongside the measured counters.
-
 Kernel Relay is deliberately node-local and hardware-aware. Results from the
 validated environment do not automatically apply to other kernels, CPUs, CNIs,
 network paths, or applications. See the full [design rationale and
 trade-offs](docs/design-rationale.md).
 
-## Validation snapshot
+## Validation
 
-The validation study comprises 10 paired 90-second samples on an Ubuntu
-24.04.4 x86_64 KVM guest running kernel `7.0.3-070003-generic`, k3s with
-containerd, cgroup v2, BTF, and `sched_ext`. HTTP traffic ran throughout each
-baseline and enabled window.
+The benchmark harness uses paired 90-second baseline and enabled windows with
+duration-bound HTTP traffic. It verifies loader-before-XDP ordering and, after
+each repetition, detaches XDP, unregisters `sched_ext`, removes pinned maps,
+and deletes the temporary Pods.
 
-| Median across 10 samples | Default scheduler | Kernel Relay | Difference |
-| --- | ---: | ---: | ---: |
-| Successful HTTP requests/s | 233 | 231 | -0.86% |
-| Response bytes/s | 143,630 | 142,300 | -0.93% |
-| Fresh XDP-to-sched_ext handoffs | — | 41,649 | N/A |
-| L1 data-cache load misses | 124,590,903 | 144,296,160 | +15.82% |
-| L1 instruction-cache load misses | 76,578,967 | 85,331,632 | +11.43% |
-| L2 misses from L1 data-cache misses | 102,968,476 | 117,980,393 | +14.58% |
-| CPU migrations | 19 | 16,204 | +87,489.19% |
-
-All enabled samples recorded fresh XDP-to-sched_ext handoffs. The study
-verified loader-before-XDP ordering and, after every repetition, detached XDP,
-unregistered `sched_ext`, removed pinned maps, and deleted temporary Pods.
-The final inspection found the scheduler disabled and no test state remaining.
-
-The complete per-run traffic record, ranges, exact event names, environment
-record, and reproduction command are available in [benchmark
-results](docs/benchmark-results.md) and the [target environment
-record](docs/target-environment.md).
+See [benchmarking](docs/benchmarking.md) for the methodology and
+[benchmark results](docs/benchmark-results.md) for the validation scope.
 
 ## Development
 

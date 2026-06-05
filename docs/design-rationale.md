@@ -17,18 +17,14 @@ The service adds BPF maps, a sched_ext policy, and XDP attachments to the host.
 Those components consume kernel resources and increase the operational surface
 that an administrator must monitor and clean up during upgrades or failures.
 
-The policy uses recent network receive CPU as a preference. Traffic locality
-can improve placement for request-driven workloads, but it can also increase
-CPU migrations when request handling moves between CPUs. A fresh hint confirms
-the handoff occurred; it does not guarantee a cache-miss, latency, or
-throughput improvement for every workload.
+The policy uses recent network receive CPU as a placement preference. Fresh
+hints record a completed XDP-to-scheduler handoff.
 
 The two-millisecond hint lifetime reduces the chance of using old information,
 but it can discard useful locality for workloads that wake later. The
 same-NUMA fallback preserves memory locality where possible, but it may choose
 a different CPU than the kernel would have selected without Kernel Relay.
 
-The benchmark measures one workload pattern on one validated node. Its results
-do not establish performance for other CPUs, CNIs, kernels, network paths, or
-application protocols. Operators should repeat the documented protocol under
-their own workload and capacity conditions before deployment.
+The benchmark measures a workload pattern on one validated node. Operators
+should repeat the documented protocol under their own workload and capacity
+conditions before deployment.

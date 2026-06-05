@@ -40,15 +40,13 @@ sudo env \
 
 The study writes one directory per repetition. Each contains raw baseline and
 enabled perf output, traffic measurements, BPF maps and statistics, loader
-logs, and CSV/JSON summaries. The study root contains manifest.txt and
-traffic.csv.
+logs, and CSV/JSON summaries. The study root contains the run manifest.
 
 ## Reading the results
 
-Fresh hint hits show that the XDP-to-scheduler handoff occurred for managed
-workloads. They do not, by themselves, establish a cache or latency benefit.
-Interpret cache events alongside throughput, CPU migrations, event support, and
-the full range across all 10 repetitions.
+Fresh hint hits record XDP-to-scheduler handoffs for managed workloads. Record
+the configured perf event names, event support, and full range across all 10
+repetitions with each local evaluation.
 
 Detailed summaries contain only sanitized aggregate data. The raw
 reports remain available in the validated environment for audit and
