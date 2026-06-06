@@ -14,6 +14,19 @@ func TestLoadDaemonConfigAppliesDefaults(t *testing.T) {
 	if cfg.NodeName != "worker-a" || cfg.MetricsAddress != "127.0.0.1:9464" || cfg.CPUUtilizationThreshold != 80 {
 		t.Fatalf("unexpected config: %#v", cfg)
 	}
+	if cfg.ConnectionAware {
+		t.Fatal("connection-aware scheduling must default to disabled")
+	}
+}
+
+func TestLoadDaemonConfigEnablesConnectionAwareMode(t *testing.T) {
+	cfg, err := Load(strings.NewReader("nodeName: worker-a\nxdpInterfaces: [eth0]\nconnectionAware: true\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.ConnectionAware {
+		t.Fatal("connection-aware scheduling was not enabled")
+	}
 }
 
 func TestDaemonConfigRejectsUnsafeMapRoot(t *testing.T) {

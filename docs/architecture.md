@@ -1,15 +1,17 @@
 # Kernel Relay architecture
 
 Kernel Relay is a Linux node scheduling service that uses the recent network
-receive CPU as a short-lived scheduling hint for opt-in Kubernetes workloads.
-Hints use a two-millisecond TTL and guide task placement through sched_ext.
+receive CPU as a short-lived scheduling hint for the exact worker that
+accepted an opt-in TCP connection. Hints use a two-millisecond TTL and guide
+only that worker through sched_ext.
 
 ```mermaid
 flowchart LR
-  Client[Client Pod] -->|HTTP ingress| XDP[XDP informant on client host veth]
-  XDP -->|destination IP to workload key| IPMap[pod_ip_to_workload]
-  XDP -->|CPU timestamp sequence| HintMap[workload_traffic_hints]
-  Task[Fixture Pod task wakeup] --> SCX[sched_ext consumer]
+  Client[Client Pod] -->|HTTP/TCP ingress| XDP[XDP informant]
+  Accept[TCP accept hook] -->|flow to worker| FlowMap[flow_to_worker]
+  XDP -->|IPv4/TCP tuple| FlowMap
+  XDP -->|CPU timestamp sequence| HintMap[worker_hints]
+  Task[Accepted worker wakeup] --> SCX[sched_ext consumer]
   HintMap --> SCX
   SCX -->|select CPU or default fallback| Kernel[Linux scheduler dispatch]
   SCX --> Stats[scheduler stats and events]
@@ -21,8 +23,9 @@ flowchart LR
 | --- | --- |
 | Go CLI | Performs non-mutating preflight checks and exposes lifecycle commands: `daemon`, `check`, `status`, `benchmark`, `cleanup`, and `version`. |
 | Kubernetes adapter | Resolves Pod identity, IPv4 addresses, host-side veth peers, and cgroup-v2 IDs. The BPF mapping uses the leaf container cgroup inode, not the parent Pod slice. |
-| XDP informant | Attaches in generic mode to the client Pod's host-side veth. For IPv4 traffic matching a managed destination address, it writes the current CPU, timestamp, and sequence to a bounded LRU hint map, then returns `XDP_PASS`. |
-| sched_ext consumer | Reads the task's cgroup-v2 identity and accepts only a fresh hint (two-millisecond TTL). A valid hint dispatches to the selected local CPU; missing, stale, or invalid hints retain the default scheduler choice. |
+| TCP acceptor | Uses a CO-RE fexit hook on `inet_csk_accept` to map an IPv4/TCP flow to the accepting leaf-cgroup/TGID worker key. |
+| XDP informant | Attaches in generic mode to an approved interface. For a mapped IPv4/TCP flow, it writes the receive CPU, timestamp, and sequence to that worker's bounded LRU hint map, then returns `XDP_PASS`. |
+| sched_ext consumer | Reads the task's leaf-cgroup/TGID key and accepts only its fresh hint (two-millisecond TTL). It operates in partial-switch mode, so only explicitly opted-in workload processes enter `SCHED_EXT`; missing, stale, invalid, or cross-CPU hints retain the default scheduler choice. |
 | C loader | Reuses pinned maps, loads the sched_ext struct_ops program, keeps it registered until SIGINT or SIGTERM, and unregisters it on exit. |
 | Benchmark runner | Captures paired default-scheduler and sched_ext samples, preserves raw perf output, emits CSV/JSON summaries, and removes XDP, pinned maps, and test Pods through an exit trap. |
 

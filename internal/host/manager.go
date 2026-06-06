@@ -21,6 +21,8 @@ type AttachmentManager struct {
 	State    func() string
 	process  Process
 	attached []string
+	sockOps  []string
+	sockOpsProgram string
 }
 
 func (m *AttachmentManager) Start(ctx context.Context, cfg AttachmentConfig) error {
@@ -55,6 +57,11 @@ func (m *AttachmentManager) Start(ctx context.Context, cfg AttachmentConfig) err
 
 func (m *AttachmentManager) Stop(ctx context.Context) error {
 	var first error
+	for i := len(m.sockOps) - 1; i >= 0; i-- {
+		if err := m.DetachSockOps(ctx, m.sockOps[i]); err != nil && first == nil {
+			first = err
+		}
+	}
 	for i := len(m.attached) - 1; i >= 0; i-- {
 		if _, err := m.Executor.Run(ctx, "bpftool", "net", "detach", "xdpgeneric", "dev", m.attached[i]); err != nil && first == nil {
 			first = err
@@ -68,4 +75,24 @@ func (m *AttachmentManager) Stop(ctx context.Context) error {
 		m.process = nil
 	}
 	return first
+}
+
+func (m *AttachmentManager) AttachSockOps(ctx context.Context, programPath, cgroupPath string) error {
+	if m.Executor == nil {
+		return fmt.Errorf("host command executor is required")
+	}
+	if _, err := m.Executor.Run(ctx, "bpftool", "cgroup", "attach", cgroupPath, "cgroup_sock_ops", "pinned", programPath); err != nil {
+		return fmt.Errorf("attach sock_ops to %s: %w", cgroupPath, err)
+	}
+	m.sockOps = append(m.sockOps, cgroupPath)
+	m.sockOpsProgram = programPath
+	return nil
+}
+
+func (m *AttachmentManager) DetachSockOps(ctx context.Context, cgroupPath string) error {
+	if m.Executor == nil {
+		return fmt.Errorf("host command executor is required")
+	}
+	_, err := m.Executor.Run(ctx, "bpftool", "cgroup", "detach", cgroupPath, "cgroup_sock_ops", "pinned", m.sockOpsProgram)
+	return err
 }

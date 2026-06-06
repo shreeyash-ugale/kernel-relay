@@ -12,6 +12,19 @@ struct traffic_hint {
 	__u64 sequence;
 };
 
+struct flow_key {
+	__u32 source_ip;
+	__u32 destination_ip;
+	__u16 source_port;
+	__u16 destination_port;
+};
+
+struct worker_key {
+	__u64 cgroup_id;
+	__u32 tgid;
+	__u32 pad;
+};
+
 struct scheduler_event {
 	__u64 timestamp_ns;
 	__u64 cgroup_id;

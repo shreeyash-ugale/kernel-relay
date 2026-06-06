@@ -1,6 +1,6 @@
 # Kernel Relay: Kubernetes Node Scheduler using eBPF
 
-Kernel Relay is a Linux node scheduling tool for Kubernetes workloads on containerd. It combines generic XDP traffic telemetry with Linux `sched_ext` to place managed work near the CPU that most recently handled its traffic.
+Kernel Relay is a Linux node scheduling tool for Kubernetes workloads on containerd. It combines XDP traffic telemetry, accepted TCP connection ownership, and Linux `sched_ext` to provide a CPU preference to the exact worker serving an opted-in connection.
 
 The service is node-local. Workloads opt in with a Pod annotation, cgroup v2 supplies workload identity, and Prometheus metrics stay on localhost.
 
@@ -12,7 +12,7 @@ The service is node-local. Workloads opt in with a Pod annotation, cgroup v2 sup
 
 **XDP** is a small program that runs early when Linux receives a network packet. Kernel Relay uses XDP only to observe the CPU that received a packet. It does not drop, redirect, delay, or modify the packet.
 
-**A hint** is a short record with three values: the CPU that received recent traffic, the time of that observation, and a sequence number. It is a preference, not a command. Kernel Relay uses a hint only when it is fresh and the selected CPU is not busy.
+**A hint** is a short record with three values: the CPU that received recent traffic, the time of that observation, and a sequence number. A hint is associated with the worker that accepted the TCP connection, not every task in a container. It is a preference, not a command.
 
 **sched_ext** is Linux's programmable scheduling interface. It lets Kernel Relay provide a CPU preference for managed tasks while preserving the kernel's default choice as the final fallback.
 
@@ -33,9 +33,9 @@ flowchart LR
   Service --> Metrics[Prometheus on localhost]
 ```
 
-XDP records the receive CPU as a short-lived hint. When a managed task wakes, the `sched_ext` policy uses a fresh hint when the CPU is below the configured threshold. It otherwise selects a lower-load CPU in the same NUMA node, then uses the kernel's default `sched_ext` choice. Missing, stale, invalid, and overloaded hints always retain a runnable fallback path.
+The accept hook records the application worker that owns an inbound TCP connection. XDP records the receive CPU as a short-lived hint for that worker only. When that worker wakes, the `sched_ext` policy considers a fresh hint when the CPU is below the configured threshold. Missing, stale, invalid, overloaded, or cross-CPU hints retain the kernel fallback path.
 
-The data path maps Pod IPs and container cgroups to a stable workload key. The workload key owns the latest CPU hint. This lets application containers in one Pod share network-locality data while retaining container-level cgroup identity.
+The data path maps an IPv4/TCP flow to its accepting worker key: leaf cgroup ID plus TGID. The worker key owns the latest CPU hint. Unattributed traffic and unrelated tasks remain on the default scheduling path.
 
 ## Supported platform
 
@@ -144,6 +144,15 @@ and deletes the temporary Pods.
 
 See [benchmarking](docs/benchmarking.md) for the methodology and
 [benchmark results](docs/benchmark-results.md) for the validation scope.
+
+### Scoped connection-path smoke result
+
+The validated environment confirmed the complete connection-aware path: accepted
+flows were mapped to their worker, XDP emitted a worker hint, and only the
+fixture process entered `SCHED_EXT`. In a 10-second persistent-connection
+smoke run, throughput was 2,802 requests/s baseline and 2,822 requests/s
+enabled, while CPU migrations were 6 and 5 respectively. This validates
+scoped operation and cleanup; it is not a general cache-performance claim.
 
 ## Development
 

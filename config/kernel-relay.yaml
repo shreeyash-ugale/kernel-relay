@@ -10,3 +10,4 @@ reportDir: /var/lib/kernel-relay/reports
 assetDir: /usr/local/lib/kernel-relay
 hintTTL: 2ms
 cpuUtilizationThreshold: 80
+connectionAware: false

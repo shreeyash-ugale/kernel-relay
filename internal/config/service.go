@@ -30,6 +30,7 @@ type DaemonConfig struct {
 	AssetDir                string        `yaml:"assetDir"`
 	HintTTL                 time.Duration `yaml:"hintTTL"`
 	CPUUtilizationThreshold int           `yaml:"cpuUtilizationThreshold"`
+	ConnectionAware         bool          `yaml:"connectionAware"`
 }
 
 func DefaultDaemonConfig() DaemonConfig {

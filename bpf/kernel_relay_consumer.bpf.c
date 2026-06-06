@@ -18,6 +18,13 @@ struct {
 } leaf_cgroup_to_workload SEC(".maps");
 
 struct {
+	__uint(type, BPF_MAP_TYPE_LRU_HASH);
+	__uint(max_entries, 65536);
+	__type(key, struct worker_key);
+	__type(value, struct traffic_hint);
+} worker_hints SEC(".maps");
+
+struct {
 	__uint(type, BPF_MAP_TYPE_PERCPU_ARRAY);
 	__uint(max_entries, 8);
 	__type(key, __u32);
@@ -122,7 +129,8 @@ s32 BPF_STRUCT_OPS(kernel_relay_select_cpu, struct task_struct *p, s32 prev_cpu,
 		emit_event(p, cgroup_id, 0, cpu, REASON_MISSING);
 		return cpu;
 	}
-	struct traffic_hint *hint = bpf_map_lookup_elem(&workload_traffic_hints, workload_id);
+	struct worker_key worker = { .cgroup_id = cgroup_id, .tgid = BPF_CORE_READ(p, tgid) };
+	struct traffic_hint *hint = bpf_map_lookup_elem(&worker_hints, &worker);
 	if (!hint) {
 		bump(REASON_MISSING);
 		emit_event(p, cgroup_id, 0, cpu, REASON_MISSING);
@@ -145,6 +153,16 @@ s32 BPF_STRUCT_OPS(kernel_relay_select_cpu, struct task_struct *p, s32 prev_cpu,
 	if (!policy || !policy->online) {
 		bump(REASON_INVALID_CPU);
 		emit_event(p, cgroup_id, hint, cpu, REASON_INVALID_CPU);
+		return cpu;
+	}
+	/*
+	 * A traffic-processing CPU is useful only when the worker is already local
+	 * to it. Forcing a cross-CPU handoff turns a locality hint into a migration;
+	 * leave those cases to sched_ext's default placement.
+	 */
+	if (hint->cpu != (__u32)prev_cpu) {
+		bump(REASON_DEFAULT_FALLBACK);
+		emit_event(p, cgroup_id, hint, cpu, REASON_DEFAULT_FALLBACK);
 		return cpu;
 	}
 	__u32 max_utilization = threshold();
@@ -170,7 +188,8 @@ s32 BPF_STRUCT_OPS(kernel_relay_select_cpu, struct task_struct *p, s32 prev_cpu,
 
 void BPF_STRUCT_OPS(kernel_relay_enqueue, struct task_struct *p, u64 enq_flags)
 {
-	scx_bpf_dsq_insert(p, SCX_DSQ_GLOBAL, SCX_SLICE_DFL, enq_flags);
+	/* select_cpu already chose the default CPU for unhinted work. */
+	scx_bpf_dsq_insert(p, SCX_DSQ_LOCAL, SCX_SLICE_DFL, enq_flags);
 }
 
 s32 BPF_STRUCT_OPS(kernel_relay_init)
@@ -189,5 +208,6 @@ struct sched_ext_ops kernel_relay_ops = {
 	.enqueue = (void *)kernel_relay_enqueue,
 	.init = (void *)kernel_relay_init,
 	.exit = (void *)kernel_relay_exit,
+	.flags = SCX_OPS_SWITCH_PARTIAL,
 	.name = "kernel_relay",
 };

@@ -42,3 +42,14 @@ func TestManagerStopsInReverseAttachmentOrder(t *testing.T) {
 		t.Fatalf("detach order=%v", got)
 	}
 }
+
+func TestManagerAttachesSockOpsToLeafCgroup(t *testing.T) {
+	r := &fakeRunner{process: &fakeProcess{}}
+	m := AttachmentManager{Executor: r, State: func() string { return "enabled" }}
+	if err := m.AttachSockOps(context.Background(), "/maps/sockops/kernel_relay_sockops", "/sys/fs/cgroup/pod"); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.commands[0]; got[0] != "bpftool" || got[2] != "attach" || got[3] != "/sys/fs/cgroup/pod" || got[4] != "cgroup_sock_ops" {
+		t.Fatalf("unexpected command: %v", got)
+	}
+}
