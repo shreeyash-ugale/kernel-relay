@@ -43,6 +43,20 @@ func TestManagerStopsInReverseAttachmentOrder(t *testing.T) {
 	}
 }
 
+func TestManagerLoadsAcceptorWithPinnedMaps(t *testing.T) {
+	r := &fakeRunner{process: &fakeProcess{}}
+	m := AttachmentManager{Executor: r, State: func() string { return "enabled" }}
+	if err := m.Start(context.Background(), AttachmentConfig{
+		MapRoot: "/maps", XDPObject: "xdp.o", AcceptorObject: "acceptor.o",
+		ConsumerObject: "scx.o", LoaderPath: "loader",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.commands) < 2 || r.commands[1][0] != "bpftool" || r.commands[1][3] != "acceptor.o" {
+		t.Fatalf("acceptor was not loaded: %v", r.commands)
+	}
+}
+
 func TestManagerAttachesSockOpsToLeafCgroup(t *testing.T) {
 	r := &fakeRunner{process: &fakeProcess{}}
 	m := AttachmentManager{Executor: r, State: func() string { return "enabled" }}

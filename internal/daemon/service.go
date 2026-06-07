@@ -37,7 +37,7 @@ func (s *Daemon) Run(ctx context.Context) error {
 	if err := os.MkdirAll(s.config.MapRoot, 0750); err != nil {
 		return err
 	}
-	if err := s.host.Start(ctx, host.AttachmentConfig{MapRoot: s.config.MapRoot, XDPObject: filepath.Join(s.config.AssetDir, "xdp_informant.bpf.o"), ConsumerObject: filepath.Join(s.config.AssetDir, "kernel_relay_consumer.bpf.o"), LoaderPath: filepath.Join(s.config.AssetDir, "kernel_relay_loader"), Interfaces: s.config.XDPInterfaces}); err != nil {
+	if err := s.host.Start(ctx, host.AttachmentConfig{MapRoot: s.config.MapRoot, XDPObject: filepath.Join(s.config.AssetDir, "xdp_informant.bpf.o"), AcceptorObject: filepath.Join(s.config.AssetDir, "acceptor.bpf.o"), ConsumerObject: filepath.Join(s.config.AssetDir, "kernel_relay_consumer.bpf.o"), LoaderPath: filepath.Join(s.config.AssetDir, "kernel_relay_loader"), Interfaces: s.config.XDPInterfaces}); err != nil {
 		return err
 	}
 	s.metrics.SetSchedulerEnabled(true)

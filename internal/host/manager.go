@@ -13,7 +13,7 @@ type CommandExecutor interface {
 }
 
 type AttachmentConfig struct {
-	MapRoot, XDPObject, ConsumerObject, LoaderPath string
+	MapRoot, XDPObject, AcceptorObject, ConsumerObject, LoaderPath string
 	Interfaces                                     []string
 }
 type AttachmentManager struct {
@@ -31,6 +31,13 @@ func (m *AttachmentManager) Start(ctx context.Context, cfg AttachmentConfig) err
 	}
 	if _, err := m.Executor.Run(ctx, "bpftool", "prog", "loadall", cfg.XDPObject, cfg.MapRoot+"/xdp", "pinmaps", cfg.MapRoot); err != nil {
 		return fmt.Errorf("load XDP: %w", err)
+	}
+	if cfg.AcceptorObject != "" {
+		if _, err := m.Executor.Run(ctx, "bpftool", "prog", "loadall", cfg.AcceptorObject, cfg.MapRoot+"/acceptor",
+			"map", "name", "leaf_cgroup_to_workload", "pinned", cfg.MapRoot+"/leaf_cgroup_to_workload",
+			"map", "name", "flow_to_worker", "pinned", cfg.MapRoot+"/flow_to_worker", "autoattach"); err != nil {
+			return fmt.Errorf("load TCP acceptor: %w", err)
+		}
 	}
 	p, err := m.Executor.Start(ctx, cfg.LoaderPath, cfg.ConsumerObject, cfg.MapRoot)
 	if err != nil {
