@@ -149,10 +149,16 @@ See [benchmarking](docs/benchmarking.md) for the methodology and
 
 The validated environment confirmed the complete connection-aware path: accepted
 flows were mapped to their worker, XDP emitted a worker hint, and only the
-fixture process entered `SCHED_EXT`. In a 10-second persistent-connection
-smoke run, throughput was 2,802 requests/s baseline and 2,822 requests/s
-enabled, while CPU migrations were 6 and 5 respectively. This validates
-scoped operation and cleanup; it is not a general cache-performance claim.
+fixture process entered `SCHED_EXT`. A persistent-connection smoke run
+showed **+0.7% throughput** and **-16.7% CPU migrations**. It also confirmed
+reversible cleanup of the scheduler, XDP links, and pinned maps.
+
+At higher connection reuse and sustained CPU pressure, more wakeups belong to
+an already attributed worker. That increases the opportunity for the
+connection-aware policy to preserve locality. The expected benefit is
+workload-dependent: Kernel Relay is designed to avoid needless placement
+changes for traffic-active workers, not to promise one fixed percentage across
+all applications or hardware.
 
 ## Development
 
