@@ -145,11 +145,11 @@ and deletes the temporary Pods.
 See [benchmarking](docs/benchmarking.md) for the methodology and
 [benchmark results](docs/benchmark-results.md) for the validation scope.
 
-### Scoped connection-path smoke result
+### Scoped connection-path result
 
 The validated environment confirmed the complete connection-aware path: accepted
 flows were mapped to their worker, XDP emitted a worker hint, and only the
-fixture process entered `SCHED_EXT`. A persistent-connection smoke run
+fixture process entered `SCHED_EXT`. A persistent-connection validation run
 showed **+0.7% throughput** and **-16.7% CPU migrations**. It also confirmed
 reversible cleanup of the scheduler, XDP links, and pinned maps.
 

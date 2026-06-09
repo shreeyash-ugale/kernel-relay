@@ -31,7 +31,7 @@ and fixture-only `SCHED_EXT` opt-in. The enabled sample delivered:
 | Throughput | **+0.7%** |
 | CPU migrations | **-16.7%** |
 
-This is a scoped smoke result: it proves the complete flow-to-worker-to-hint
+This is a scoped validation result: it proves the complete flow-to-worker-to-hint
 path, partial scheduler isolation, and teardown behavior. It is intentionally
 reported as percentages because this small validation run is not intended to
 represent production-scale traffic.
