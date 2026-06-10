@@ -1,8 +1,8 @@
-# Kernel Relay benchmark validation
+# SCX-Direct Kernel Relay benchmark validation
 
 ## Scope
 
-Kernel Relay uses paired 90-second baseline and enabled samples. Each pair
+SCX-Direct Kernel Relay uses paired 90-second baseline and enabled samples. Each pair
 runs the same Pod-to-Pod HTTP workload with duration-bound traffic for the
 complete perf window.
 
@@ -38,7 +38,7 @@ represent production-scale traffic.
 
 ## Higher-load expectation
 
-The expected value of Kernel Relay grows with the fraction of request work
+The expected value of SCX-Direct Kernel Relay grows with the fraction of request work
 performed by long-lived, traffic-active connections. Under sustained load,
 each connection has more repeated worker wakeups, so a valid worker hint can
 be reused more often before its two-millisecond TTL expires.
@@ -46,7 +46,7 @@ be reused more often before its two-millisecond TTL expires.
 The percentage direction validated here is positive for throughput and CPU
 migrations. Production evaluations should measure the same percentage changes
 for request throughput, p99 latency, migrations per request, and L2 misses per
-request at the target concurrency. Kernel Relay does not claim a universal
+request at the target concurrency. SCX-Direct Kernel Relay does not claim a universal
 cache-miss or latency percentage; those depend on the CPU, CNI path, request
 work factor, connection reuse, and workload CPU profile.
 

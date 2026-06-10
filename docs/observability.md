@@ -1,6 +1,6 @@
 # Observability
 
-Kernel Relay exports Prometheus text metrics on `127.0.0.1:9464/metrics`.
+SCX-Direct Kernel Relay exports Prometheus text metrics on `127.0.0.1:9464/metrics`.
 
 | Metric | Meaning |
 | --- | --- |

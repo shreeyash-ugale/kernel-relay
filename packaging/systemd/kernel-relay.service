@@ -1,5 +1,5 @@
 [Unit]
-Description=Kernel Relay Kubernetes node scheduler using eBPF
+Description=SCX-Direct Kernel Relay connection-aware Linux scheduler for Kubernetes nodes
 After=network-online.target containerd.service
 Wants=network-online.target
 

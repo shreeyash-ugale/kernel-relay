@@ -1,8 +1,8 @@
-# Benchmarking Kernel Relay
+# Benchmarking SCX-Direct Kernel Relay
 
-Kernel Relay uses paired measurements. Each repetition measures the same client
+SCX-Direct Kernel Relay uses paired measurements. Each repetition measures the same client
 and fixture workload twice: once with the default scheduler and once with
-Kernel Relay enabled. Pairing keeps the traffic pattern, runtime, and host
+SCX-Direct Kernel Relay enabled. Pairing keeps the traffic pattern, runtime, and host
 configuration comparable within a repetition.
 
 ## Validation protocol
@@ -10,7 +10,7 @@ configuration comparable within a repetition.
 The validation study uses 10 independent repetitions. Each repetition has:
 
 1. A 90-second default-scheduler sample.
-2. A 90-second Kernel Relay sample.
+2. A 90-second SCX-Direct Kernel Relay sample.
 3. Duration-bound HTTP traffic for the full 90 seconds of each sample.
 4. A cleanup gate that requires sched_ext to be disabled, pinned maps to be
    absent, and both temporary Pods to be deleted before the next repetition.

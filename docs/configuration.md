@@ -1,6 +1,6 @@
 # Configuration
 
-Kernel Relay reads `/etc/kernel-relay/config.yaml` by default.
+SCX-Direct Kernel Relay reads `/etc/kernel-relay/config.yaml` by default.
 
 | Field | Default | Purpose |
 | --- | --- | --- |

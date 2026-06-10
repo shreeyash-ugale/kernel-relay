@@ -1,4 +1,4 @@
-# Kernel Relay runbook
+# SCX-Direct Kernel Relay runbook
 
 1. Run `sudo ./scripts/remote-check.sh` in the validated environment and record the output.
 2. Run `sudo ./scripts/install-k3s.sh` if k3s is absent.

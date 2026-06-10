@@ -1,24 +1,24 @@
-# Kernel Relay: Kubernetes Node Scheduler using eBPF
+# SCX-Direct Kernel Relay: Connection-Aware Linux Scheduler for Kubernetes Nodes
 
-Kernel Relay is a Linux node scheduling tool for Kubernetes workloads on containerd. It combines XDP traffic telemetry, accepted TCP connection ownership, and Linux `sched_ext` to provide a CPU preference to the exact worker serving an opted-in connection.
+SCX-Direct Kernel Relay is a Linux node scheduling tool for Kubernetes workloads on containerd. It combines XDP traffic telemetry, accepted TCP connection ownership, and Linux `sched_ext` to provide a CPU preference to the exact worker serving an opted-in connection.
 
 The service is node-local. Workloads opt in with a Pod annotation, cgroup v2 supplies workload identity, and Prometheus metrics stay on localhost.
 
-> Kernel Relay changes host scheduling and network attachment state. Install it only on nodes operated by trusted administrators, and validate it in a representative environment before wider use.
+> SCX-Direct Kernel Relay changes host scheduling and network attachment state. Install it only on nodes operated by trusted administrators, and validate it in a representative environment before wider use.
 
 ## Core concepts
 
-**CPU scheduling** decides which CPU runs a task when the task is ready to do work. The Linux kernel normally makes that decision without Kernel Relay.
+**CPU scheduling** decides which CPU runs a task when the task is ready to do work. The Linux kernel normally makes that decision without SCX-Direct Kernel Relay.
 
-**XDP** is a small program that runs early when Linux receives a network packet. Kernel Relay uses XDP only to observe the CPU that received a packet. It does not drop, redirect, delay, or modify the packet.
+**XDP** is a small program that runs early when Linux receives a network packet. SCX-Direct Kernel Relay uses XDP only to observe the CPU that received a packet. It does not drop, redirect, delay, or modify the packet.
 
 **A hint** is a short record with three values: the CPU that received recent traffic, the time of that observation, and a sequence number. A hint is associated with the worker that accepted the TCP connection, not every task in a container. It is a preference, not a command.
 
-**sched_ext** is Linux's programmable scheduling interface. It lets Kernel Relay provide a CPU preference for managed tasks while preserving the kernel's default choice as the final fallback.
+**sched_ext** is Linux's programmable scheduling interface. It lets SCX-Direct Kernel Relay provide a CPU preference for managed tasks while preserving the kernel's default choice as the final fallback.
 
-**A cgroup** is the kernel identity used for a container's processes. Kernel Relay uses cgroup v2 IDs to associate a scheduled task with the workload that owns its network hint.
+**A cgroup** is the kernel identity used for a container's processes. SCX-Direct Kernel Relay uses cgroup v2 IDs to associate a scheduled task with the workload that owns its network hint.
 
-**NUMA** describes systems where groups of CPUs have their own local memory. When a hinted CPU is busy, Kernel Relay first looks for a lower-load CPU in the same NUMA node.
+**NUMA** describes systems where groups of CPUs have their own local memory. When a hinted CPU is busy, SCX-Direct Kernel Relay first looks for a lower-load CPU in the same NUMA node.
 
 ## How it works
 
@@ -47,7 +47,7 @@ The data path maps an IPv4/TCP flow to its accepting worker key: leaf cgroup ID 
 | CPU limit | At most 256 online CPUs |
 | Privileges | Root plus BPF, network-admin, performance-monitoring, and scheduler capabilities |
 
-Kernel Relay manages one node. It is not a multi-node control plane or a reusable scheduling library.
+SCX-Direct Kernel Relay manages one node. It is not a multi-node control plane or a reusable scheduling library.
 
 ## Install
 
@@ -79,7 +79,7 @@ The Pod must be Ready and scheduled on the node managed by that service instance
 
 ## Configuration
 
-Kernel Relay reads `/etc/kernel-relay/config.yaml` by default.
+SCX-Direct Kernel Relay reads `/etc/kernel-relay/config.yaml` by default.
 
 | Field | Default | Purpose |
 | --- | --- | --- |
@@ -93,7 +93,7 @@ Kernel Relay reads `/etc/kernel-relay/config.yaml` by default.
 | `hintTTL` | `2ms` | Maximum age of a CPU hint. |
 | `cpuUtilizationThreshold` | `80` | Busy-CPU threshold for fallback placement. |
 
-Use only interfaces approved by your operator. Kernel Relay never attaches XDP to every interface or every Pod veth automatically.
+Use only interfaces approved by your operator. SCX-Direct Kernel Relay never attaches XDP to every interface or every Pod veth automatically.
 
 ## Operations
 
@@ -126,11 +126,11 @@ See [benchmarking](docs/benchmarking.md) and [benchmark results](docs/benchmark-
 
 ## Trade-offs
 
-Kernel Relay adds a host-level BPF, XDP, and sched_ext control path. That
+SCX-Direct Kernel Relay adds a host-level BPF, XDP, and sched_ext control path. That
 requires privileged access, a supported Linux kernel, operator-managed cleanup,
 and ongoing observability.
 
-Kernel Relay is deliberately node-local and hardware-aware. Results from the
+SCX-Direct Kernel Relay is deliberately node-local and hardware-aware. Results from the
 validated environment do not automatically apply to other kernels, CPUs, CNIs,
 network paths, or applications. See the full [design rationale and
 trade-offs](docs/design-rationale.md).
@@ -156,7 +156,7 @@ reversible cleanup of the scheduler, XDP links, and pinned maps.
 At higher connection reuse and sustained CPU pressure, more wakeups belong to
 an already attributed worker. That increases the opportunity for the
 connection-aware policy to preserve locality. The expected benefit is
-workload-dependent: Kernel Relay is designed to avoid needless placement
+workload-dependent: SCX-Direct Kernel Relay is designed to avoid needless placement
 changes for traffic-active workers, not to promise one fixed percentage across
 all applications or hardware.
 
@@ -187,4 +187,4 @@ CI runs Go tests, `go vet`, Staticcheck, ShellCheck, and release assembly. Tag r
 
 ## Contributing and security
 
-Kernel Relay is licensed under [Apache-2.0](LICENSE). Read [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and the [Code of Conduct](CODE_OF_CONDUCT.md) before contributing or reporting a vulnerability.
+SCX-Direct Kernel Relay is licensed under [Apache-2.0](LICENSE). Read [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and the [Code of Conduct](CODE_OF_CONDUCT.md) before contributing or reporting a vulnerability.

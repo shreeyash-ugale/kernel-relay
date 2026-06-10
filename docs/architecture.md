@@ -1,6 +1,6 @@
-# Kernel Relay architecture
+# SCX-Direct Kernel Relay architecture
 
-Kernel Relay is a Linux node scheduling service that uses the recent network
+SCX-Direct Kernel Relay is a Linux node scheduling service that uses the recent network
 receive CPU as a short-lived scheduling hint for the exact worker that
 accepted an opt-in TCP connection. Hints use a two-millisecond TTL and guide
 only that worker through sched_ext.

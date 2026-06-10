@@ -1,4 +1,4 @@
-# Kernel Relay benchmark report
+# SCX-Direct Kernel Relay benchmark report
 
 Record the exact kernel, k3s, clang, libbpf, CPU topology, CNI, and workload image before each run.
 
