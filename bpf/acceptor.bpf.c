@@ -20,8 +20,12 @@ struct {
 	__type(value, struct worker_key);
 } flow_to_worker SEC(".maps");
 
+/*
+ * Since Linux 6.10 the prototype is inet_csk_accept(sk, arg). fexit arguments
+ * are positional, so the third slot is the return value: the accepted socket.
+ */
 SEC("fexit/inet_csk_accept")
-int BPF_PROG(kernel_relay_accept, struct sock *listener, bool kern,
+int BPF_PROG(kernel_relay_accept, struct sock *listener, struct proto_accept_arg *arg,
 	     struct sock *accepted)
 {
 	struct worker_key worker = {
