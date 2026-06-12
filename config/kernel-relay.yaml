@@ -11,3 +11,8 @@ assetDir: /usr/local/lib/kernel-relay
 hintTTL: 2ms
 cpuUtilizationThreshold: 80
 connectionAware: false
+# generic works on any device; native needs driver XDP support (for example mlx5).
+xdpMode: generic
+# sticky keeps a worker on its receive CPU below the threshold; idle moves a
+# worker to its receive CPU only when that CPU is idle.
+hintPolicy: sticky

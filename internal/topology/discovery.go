@@ -36,7 +36,12 @@ func DiscoverCPUTopology(sysfsRoot string) ([]CPU, error) {
 				}
 			}
 		}
-		cpus = append(cpus, CPU{ID: id, NUMANode: node})
+		// cpuN/online is absent for CPUs that cannot be offlined (often cpu0).
+		online := true
+		if raw, err := os.ReadFile(filepath.Join(sysfsRoot, "cpu", entry.Name(), "online")); err == nil {
+			online = strings.TrimSpace(string(raw)) == "1"
+		}
+		cpus = append(cpus, CPU{ID: id, NUMANode: node, Online: online})
 	}
 	sort.Slice(cpus, func(i, j int) bool { return cpus[i].ID < cpus[j].ID })
 	if len(cpus) == 0 {

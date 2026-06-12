@@ -11,6 +11,7 @@ import (
 	"github.com/shreeyash-ugale/kernel-relay/internal/config"
 	"github.com/shreeyash-ugale/kernel-relay/internal/host"
 	"github.com/shreeyash-ugale/kernel-relay/internal/metrics"
+	"github.com/shreeyash-ugale/kernel-relay/internal/topology"
 )
 
 // Daemon owns the node-local operational surfaces. Reconciliation and BPF
@@ -37,7 +38,11 @@ func (s *Daemon) Run(ctx context.Context) error {
 	if err := os.MkdirAll(s.config.MapRoot, 0750); err != nil {
 		return err
 	}
-	if err := s.host.Start(ctx, host.AttachmentConfig{MapRoot: s.config.MapRoot, XDPObject: filepath.Join(s.config.AssetDir, "xdp_informant.bpf.o"), AcceptorObject: filepath.Join(s.config.AssetDir, "acceptor.bpf.o"), ConsumerObject: filepath.Join(s.config.AssetDir, "kernel_relay_consumer.bpf.o"), LoaderPath: filepath.Join(s.config.AssetDir, "kernel_relay_loader"), Interfaces: s.config.XDPInterfaces}); err != nil {
+	cpus, err := topology.DiscoverCPUTopology("/sys/devices/system")
+	if err != nil {
+		return err
+	}
+	if err := s.host.Start(ctx, attachmentConfig(s.config, cpus)); err != nil {
 		return err
 	}
 	s.metrics.SetSchedulerEnabled(true)
@@ -61,6 +66,32 @@ func (s *Daemon) Run(ctx context.Context) error {
 			return nil
 		}
 		return err
+	}
+}
+
+// attachmentConfig translates the daemon configuration into host attachment
+// settings, including the values the BPF programs read from scheduler_config.
+func attachmentConfig(cfg config.DaemonConfig, cpus []topology.CPU) host.AttachmentConfig {
+	var flags uint32
+	if cfg.HintPolicy == config.HintPolicyIdle {
+		flags |= host.FlagIdleHint
+	}
+	policies := make([]host.CPUPolicy, 0, len(cpus))
+	for _, cpu := range cpus {
+		policies = append(policies, host.CPUPolicy{ID: cpu.ID, NUMANode: cpu.NUMANode, Online: cpu.Online})
+	}
+	return host.AttachmentConfig{
+		MapRoot:              cfg.MapRoot,
+		XDPObject:            filepath.Join(cfg.AssetDir, "xdp_informant.bpf.o"),
+		AcceptorObject:       filepath.Join(cfg.AssetDir, "acceptor.bpf.o"),
+		ConsumerObject:       filepath.Join(cfg.AssetDir, "kernel_relay_consumer.bpf.o"),
+		LoaderPath:           filepath.Join(cfg.AssetDir, "kernel_relay_loader"),
+		Interfaces:           cfg.XDPInterfaces,
+		XDPMode:              cfg.XDPMode,
+		HintTTL:              cfg.HintTTL,
+		UtilizationThreshold: cfg.CPUUtilizationThreshold,
+		Flags:                flags,
+		CPUs:                 policies,
 	}
 }
 

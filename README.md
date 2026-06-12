@@ -92,6 +92,11 @@ SCX-Direct Kernel Relay reads `/etc/kernel-relay/config.yaml` by default.
 | `reportDir` | `/var/lib/kernel-relay/reports` | Benchmark evidence directory. |
 | `hintTTL` | `2ms` | Maximum age of a CPU hint. |
 | `cpuUtilizationThreshold` | `80` | Busy-CPU threshold for fallback placement. |
+| `xdpMode` | `generic` | `generic` (any device) or `native` (driver XDP, for example mlx5). |
+| `hintPolicy` | `sticky` | `sticky` keeps a worker on its receive CPU; `idle` moves it there only when that CPU is idle. |
+
+The service writes `hintTTL`, `cpuUtilizationThreshold`, `hintPolicy`, and the
+online CPU topology into the BPF maps before the scheduler starts.
 
 Use only interfaces approved by your operator. SCX-Direct Kernel Relay never attaches XDP to every interface or every Pod veth automatically.
 
