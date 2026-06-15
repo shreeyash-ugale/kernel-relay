@@ -176,8 +176,8 @@ counted.
 3. Before claiming a benefit, compare against EEVDF (not only against
    "service stopped") with persistent connections, latency percentiles, and
    CPU per request.
-4. Revisit the README and `docs/benchmark-results.md` claims (+0.7%
-   throughput, -16.7% migrations): the in-repo harness cannot produce them.
+4. The README and `docs/benchmark-results.md` now quote the numbers above
+   instead of the earlier +0.7% throughput / -16.7% migrations claims.
 
 ## Reproduce
 

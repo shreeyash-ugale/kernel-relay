@@ -21,34 +21,30 @@ The benchmark harness verifies:
   the temporary Pods; and
 - final inspection restores the normal scheduler with no test maps or Pods.
 
-## Scoped connection-path result
+## Measured result
 
-The connection-aware path was validated with persistent HTTP/TCP connections
-and fixture-only `SCHED_EXT` opt-in. The enabled sample delivered:
+The in-repo harness validates the connection-to-worker-to-hint path and
+teardown, but it did not produce a throughput benefit. The earlier figures
+quoted here (+0.7% throughput, -16.7% CPU migrations) came from a small
+validation run and are withdrawn.
 
-| Indicator | Change |
-| --- | ---: |
-| Throughput | **+0.7%** |
-| CPU migrations | **-16.7%** |
+The measured comparison is in the [performance review](performance-review.md):
+30-second `wrk -t8 -c64` runs on a two-VM testbed with nginx on the DUT.
 
-This is a scoped validation result: it proves the complete flow-to-worker-to-hint
-path, partial scheduler isolation, and teardown behavior. It is intentionally
-reported as percentages because this small validation run is not intended to
-represent production-scale traffic.
+| Indicator | EEVDF | Original | Improved | Improved vs original |
+| --- | ---: | ---: | ---: | ---: |
+| Requests/s | 207.6k | 117.4k | 189.2k | **+61%** |
+| p99 latency | 0.54 ms | 20.37 ms | 0.69 ms | **-97%** |
 
-## Higher-load expectation
+The gain comes from the scheduler fixes, not from the network hint, which
+showed no measurable benefit. Peak throughput is still about 9% below EEVDF.
 
-The expected value of SCX-Direct Kernel Relay grows with the fraction of request work
-performed by long-lived, traffic-active connections. Under sustained load,
-each connection has more repeated worker wakeups, so a valid worker hint can
-be reused more often before its two-millisecond TTL expires.
+## Evaluating elsewhere
 
-The percentage direction validated here is positive for throughput and CPU
-migrations. Production evaluations should measure the same percentage changes
-for request throughput, p99 latency, migrations per request, and L2 misses per
-request at the target concurrency. SCX-Direct Kernel Relay does not claim a universal
-cache-miss or latency percentage; those depend on the CPU, CNI path, request
-work factor, connection reuse, and workload CPU profile.
+Compare against the default scheduler (not only against "service stopped") and
+measure request throughput, p99 latency, migrations per request, and L2 misses
+per request at the target concurrency. Results depend on the CPU, CNI path,
+request work factor, connection reuse, and workload CPU profile.
 
 ## Reproduce
 
