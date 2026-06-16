@@ -74,6 +74,14 @@ struct {
 	__type(value, struct scheduler_config);
 } scheduler_config SEC(".maps");
 
+/* Last time each CPU received traffic for a tracked Pod; one writer per slot. */
+struct {
+	__uint(type, BPF_MAP_TYPE_ARRAY);
+	__uint(max_entries, KERNEL_RELAY_MAX_CPUS);
+	__type(key, __u32);
+	__type(value, __u64);
+} rx_recent SEC(".maps");
+
 /* Per-CPU slot owned by this program; no atomic read-modify-write needed. */
 static __always_inline void bump(__u32 key)
 {
@@ -88,6 +96,13 @@ static __always_inline __u64 refresh_interval(void)
 	struct scheduler_config *config = bpf_map_lookup_elem(&scheduler_config, &key);
 	__u64 ttl = config && config->hint_ttl_ns ? config->hint_ttl_ns : KERNEL_RELAY_HINT_TTL_NS;
 	return ttl >> KERNEL_RELAY_REFRESH_SHIFT;
+}
+
+static __always_inline bool avoid_rx_enabled(void)
+{
+	__u32 key = 0;
+	struct scheduler_config *config = bpf_map_lookup_elem(&scheduler_config, &key);
+	return config && (config->flags & KERNEL_RELAY_FLAG_AVOID_RX);
 }
 
 SEC("xdp")
@@ -111,6 +126,14 @@ int xdp_informant(struct xdp_md *ctx)
 	__u32 dst = ip->daddr;
 	if (!bpf_map_lookup_elem(&pod_ip_to_workload, &dst))
 		return XDP_PASS;
+
+	if (avoid_rx_enabled()) {
+		__u32 rx_cpu = bpf_get_smp_processor_id();
+		__u64 *seen = bpf_map_lookup_elem(&rx_recent, &rx_cpu);
+		__u64 stamp = bpf_ktime_get_ns();
+		if (seen && stamp - READ_ONCE(*seen) >= refresh_interval())
+			WRITE_ONCE(*seen, stamp);
+	}
 
 	struct flow_key flow = {
 		.source_ip = ip->saddr, .destination_ip = ip->daddr,

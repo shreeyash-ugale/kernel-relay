@@ -56,6 +56,7 @@ struct cpu_policy {
 #define KERNEL_RELAY_FLAG_IDLE_HINT (1U << 1) /* use a hint only when its CPU is idle */
 #define KERNEL_RELAY_FLAG_LOCAL_DSQ (1U << 2) /* original enqueue: per-CPU local DSQ only */
 #define KERNEL_RELAY_FLAG_WAKE_SYNC (1U << 3) /* original fallback: honor sync wakeups */
+#define KERNEL_RELAY_FLAG_AVOID_RX (1U << 4)  /* place wakeups on idle CPUs that are not receiving */
 
 struct scheduler_config {
 	__u32 utilization_threshold;

@@ -50,6 +50,13 @@ struct {
 	__type(value, struct scheduler_config);
 } scheduler_config SEC(".maps");
 
+struct {
+	__uint(type, BPF_MAP_TYPE_ARRAY);
+	__uint(max_entries, KERNEL_RELAY_MAX_CPUS);
+	__type(key, __u32);
+	__type(value, __u64);
+} rx_recent SEC(".maps");
+
 /*
  * Per-CPU counters need no atomic read-modify-write: select_cpu runs with
  * preemption disabled and each reason owns its own slot.
@@ -108,6 +115,51 @@ static __always_inline __s32 same_numa_cpu(__u32 numa_node, __u32 max_utilizatio
 		.selected = -1,
 	};
 	bpf_loop(KERNEL_RELAY_MAX_CPUS, select_same_numa_cpu, &scan, 0);
+	return scan.selected;
+}
+
+struct rx_scan {
+	struct task_struct *p;
+	__u32 start;
+	__u32 nr_cpus;
+	__u64 now;
+	__u64 ttl;
+	__s32 selected;
+};
+
+static long find_quiet_idle_cpu(__u32 i, void *data)
+{
+	struct rx_scan *scan = data;
+	__u32 cpu, key;
+	__u64 *seen;
+
+	if (i >= scan->nr_cpus)
+		return 1;
+	cpu = (scan->start + i) % scan->nr_cpus;
+	key = cpu;
+	seen = bpf_map_lookup_elem(&rx_recent, &key);
+	if (!seen || scan->now - READ_ONCE(*seen) <= scan->ttl ||
+	    !bpf_cpumask_test_cpu(cpu, scan->p->cpus_ptr) ||
+	    !scx_bpf_test_and_clear_cpu_idle(cpu))
+		return 0;
+	scan->selected = cpu;
+	return 1;
+}
+
+/* First idle CPU, from prev_cpu on, that has not received Pod traffic within ttl; -1 if none. */
+static __always_inline __s32 quiet_idle_cpu(struct task_struct *p, s32 prev_cpu, __u64 ttl)
+{
+	struct rx_scan scan = {
+		.p = p,
+		.start = prev_cpu,
+		.nr_cpus = scx_bpf_nr_cpu_ids(),
+		.now = bpf_ktime_get_ns(),
+		.ttl = ttl,
+		.selected = -1,
+	};
+	if (scan.nr_cpus == 0 || scan.nr_cpus > KERNEL_RELAY_MAX_CPUS)
+		return -1;
+	bpf_loop(KERNEL_RELAY_MAX_CPUS, find_quiet_idle_cpu, &scan, 0);
 	return scan.selected;
 }
 
@@ -224,7 +276,16 @@ s32 BPF_STRUCT_OPS(kernel_relay_select_cpu, struct task_struct *p, s32 prev_cpu,
 	struct decision d;
 	s32 cpu;
 
-	decide(p, prev_cpu, config, cgroup_id, &d);
+	if (config && (config->flags & KERNEL_RELAY_FLAG_AVOID_RX)) {
+		__u64 ttl = config->hint_ttl_ns ?: KERNEL_RELAY_HINT_TTL_NS;
+
+		d = (struct decision){ .hinted = -1 };
+		d.cpu = quiet_idle_cpu(p, prev_cpu, ttl);
+		d.claimed = d.cpu >= 0;
+		d.reason = d.claimed ? REASON_HIT : REASON_DEFAULT_FALLBACK;
+	} else {
+		decide(p, prev_cpu, config, cgroup_id, &d);
+	}
 
 	if (d.cpu >= 0) {
 		cpu = d.cpu;

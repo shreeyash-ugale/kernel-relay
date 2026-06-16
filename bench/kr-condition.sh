@@ -16,6 +16,7 @@
 #   new-generic-idle   improved objects, generic XDP, idle-hint policy
 #   new-native-idle    improved objects, native XDP, idle-hint policy
 #   new-native-sticky  improved objects, native XDP, original sticky policy
+#   new-native-avoidrx improved objects, native XDP, avoid CPUs that received traffic
 #
 # Environment: ORIG (main-branch checkout with build/), DEV (XDP interface),
 # WORKER_PATTERN (pgrep -f pattern for workload tasks), POD_IP.
@@ -104,6 +105,7 @@ up() {
       idle) flags=$((flags | 2)) ;;
       localdsq) flags=$((flags | 4)) ;;
       wakesync) flags=$((flags | 8)) ;;
+      avoidrx) flags=$((flags | 16)) ;;
       *) echo "unknown condition token $token in $condition" >&2; exit 2 ;;
     esac
   done
