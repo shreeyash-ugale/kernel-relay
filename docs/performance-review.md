@@ -166,6 +166,37 @@ counted.
   constantly. Multi-threaded servers (Go, Java, Envoy) share one TGID and one
   hint across all threads.
 
+## Avoid-RX experiment
+
+Hypothesis: steering wakeups away from the busiest receive CPUs beats EEVDF.
+`KERNEL_RELAY_FLAG_AVOID_RX` (config flag `1 << 4`, condition token
+`avoidrx`) replaces the per-flow hint with a per-CPU "received traffic
+recently" timestamp (`rx_recent`, written by XDP at most once per TTL/8).
+`select_cpu` takes the first idle CPU, starting at `prev_cpu`, whose timestamp
+is older than the TTL, and otherwise falls back to the default picker with
+`SCX_WAKE_SYNC` masked. The acceptor and flow maps are not used in this mode.
+
+One 30-second `wrk -t8 -c64` run per condition, same host and day:
+
+| Metric | EEVDF | Improved (sticky) | Avoid-RX |
+| --- | ---: | ---: | ---: |
+| Requests/s | 212,766 | 198,471 | 214,231 |
+| p50 latency | 0.28 ms | 0.29 ms | 0.27 ms |
+| p99 latency | 0.55 ms | 0.66 ms | 0.56 ms |
+| CPU busy (mpstat) | 52.4% | 51.4% | 50.3% |
+| softirq share | 4.6% | 8.0% | 3.0% |
+
+Avoid-RX is about 8% faster than sticky and level with EEVDF (+0.7%, inside
+the roughly 5% run-to-run spread: sticky measured 189k earlier and 198k
+here). It closes the gap to EEVDF but does not show a win over it. The result
+supports the earlier finding that the receive CPUs are the scarce resource;
+the hint's flow tracking is not needed to get that benefit. With a single run
+per cell, treat this as "matches EEVDF", not "beats EEVDF". `perf stat`
+context-switch and migration counts were not captured for this run.
+
+Follow-up if this is pursued: repeat with several runs per condition and, if
+it holds, remove the acceptor and flow maps. Nothing was deleted here.
+
 ## Recommendations
 
 1. Treat the sched_ext fixes in this branch as required: without them the
