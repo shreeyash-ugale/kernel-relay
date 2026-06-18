@@ -39,6 +39,10 @@ The measured comparison is in the [performance review](performance-review.md):
 The gain comes from the scheduler fixes, not from the network hint, which
 showed no measurable benefit. Peak throughput is still about 9% below EEVDF.
 
+The experimental `avoidrx` policy reaches EEVDF's level (214k vs 213k req/s in
+one run) but showed no win over it at peak, at fixed load, or at 256
+connections. Details and caveats are in the performance review.
+
 ## Evaluating elsewhere
 
 Compare against the default scheduler (not only against "service stopped") and

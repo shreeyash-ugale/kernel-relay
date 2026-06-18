@@ -162,7 +162,13 @@ one 30-second `wrk -t8 -c64` run per condition:
 | Improved (native XDP, sticky) | 189.2k | 0.69 ms | 47.1% |
 
 The improved build is **+61% throughput and -97% p99 versus the original**,
-but still about 9% below EEVDF at peak. The gain comes from the scheduler
+but still about 9% below EEVDF at peak.
+
+An experimental policy, `avoidrx` (scheduler flag `1 << 4`), places wakeups on
+idle CPUs that are not receiving Pod traffic instead of using the hint. It is
+benchmark-only (`bench/kr-condition.sh up new-native-avoidrx`), not a daemon
+`hintPolicy`. It is about 8% faster than the sticky policy and level with EEVDF at peak, equal at
+fixed load, and worse at p99 with 256 connections. It does not beat EEVDF. The gain comes from the scheduler
 fixes (work-conserving dispatch, wake-sync handling, native XDP), which stop
 workers piling onto the few receive CPUs. The connection-aware hint itself
 showed no measurable benefit on this host. Cleanup of the scheduler, XDP

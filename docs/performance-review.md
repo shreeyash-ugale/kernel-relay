@@ -194,8 +194,33 @@ the hint's flow tracking is not needed to get that benefit. With a single run
 per cell, treat this as "matches EEVDF", not "beats EEVDF". `perf stat`
 context-switch and migration counts were not captured for this run.
 
-Follow-up if this is pursued: repeat with several runs per condition and, if
-it holds, remove the acceptor and flow maps. Nothing was deleted here.
+### Does it beat EEVDF anywhere?
+
+Three more workload shapes were tried to look for a win over EEVDF, because
+the peak test cannot show one (the traffic generator was 78% idle, so it is
+not the limit, and EEVDF itself varied 203k to 213k between runs).
+
+| Shape | EEVDF | Avoid-RX | Reading |
+| --- | --- | --- | --- |
+| `wrk2` fixed 60k req/s, CPU busy, 3 runs each | 19.9, 16.5, 16.5% | 17.4, 18.0, 16.9% | no difference |
+| same, softirq share | 3.0, 2.5, 2.8% | 2.4, 2.2, 1.8% | avoid-RX lower, but total CPU is not |
+| same, p99.9 latency | 2.9, 7.2, 3.1 ms | 2.9, 2.9, 2.7 ms | too few runs to claim a tail win |
+| `wrk -t16 -c256`, 2 runs each, req/s | 247k, 245k | 239k, 249k | no difference |
+| same, p99 latency | 1.50, 1.49 ms | 2.23, 2.27 ms | avoid-RX worse |
+
+Conclusion: avoid-RX recovers everything the original lost and removes the
+hint's cost (+82% over original, +8% over sticky at peak), but nothing
+measured here shows it beating EEVDF. Both are bound by the same thing: the
+closed-loop request latency, not CPU (about half the CPUs are idle). The lower
+softirq share is real but is offset elsewhere. At 256 connections the shared
+global queue costs tail latency that EEVDF's per-CPU queues avoid.
+
+Ideas not tried: a per-CPU queue with work stealing instead of one global
+queue for the avoid-RX path, and a scenario where EEVDF is actually
+disadvantaged, such as a noisy neighbour. Sched_ext tasks rank below
+CFS tasks in partial-switch mode, so that scenario needs the neighbour opted
+in as well. Nothing was deleted: the acceptor and flow maps remain, and
+removing them is a separate change if avoid-RX is kept.
 
 ## Recommendations
 
