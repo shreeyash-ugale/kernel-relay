@@ -31,7 +31,19 @@ type DaemonConfig struct {
 	HintTTL                 time.Duration `yaml:"hintTTL"`
 	CPUUtilizationThreshold int           `yaml:"cpuUtilizationThreshold"`
 	ConnectionAware         bool          `yaml:"connectionAware"`
+	// XDPMode selects "generic" (skb-based, works on any device) or "native"
+	// (driver XDP; physical NICs with XDP support).
+	XDPMode string `yaml:"xdpMode"`
+	// HintPolicy selects "sticky" (keep a worker on its receive CPU while that
+	// CPU is under the utilization threshold) or "idle" (move a worker to its
+	// receive CPU only when that CPU is idle).
+	HintPolicy string `yaml:"hintPolicy"`
 }
+
+const (
+	HintPolicySticky = "sticky"
+	HintPolicyIdle   = "idle"
+)
 
 func DefaultDaemonConfig() DaemonConfig {
 	return DaemonConfig{
@@ -43,6 +55,8 @@ func DefaultDaemonConfig() DaemonConfig {
 		AssetDir:                DefaultAssetDir,
 		HintTTL:                 DefaultHintTTL,
 		CPUUtilizationThreshold: 80,
+		XDPMode:                 "generic",
+		HintPolicy:              HintPolicySticky,
 	}
 }
 
@@ -89,6 +103,12 @@ func (c DaemonConfig) Validate() error {
 	}
 	if c.CPUUtilizationThreshold < 1 || c.CPUUtilizationThreshold > 100 {
 		return fmt.Errorf("cpuUtilizationThreshold must be between 1 and 100")
+	}
+	if c.XDPMode != "generic" && c.XDPMode != "native" {
+		return fmt.Errorf("xdpMode must be generic or native")
+	}
+	if c.HintPolicy != HintPolicySticky && c.HintPolicy != HintPolicyIdle {
+		return fmt.Errorf("hintPolicy must be sticky or idle")
 	}
 	return nil
 }

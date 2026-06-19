@@ -12,6 +12,7 @@ type CPU struct {
 	ID          int
 	NUMANode    int
 	Utilization int
+	Online      bool
 }
 
 type CPUSelection struct {

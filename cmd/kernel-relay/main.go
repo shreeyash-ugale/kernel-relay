@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 
@@ -35,11 +36,11 @@ func main() {
 	case "daemon":
 		runDaemon(os.Args[2:])
 	case "benchmark":
-		runScript("scripts/run-benchmark.sh")
+		runScript("run-benchmark.sh")
 	case "cleanup":
-		runScript("scripts/cleanup.sh")
+		runScript("cleanup.sh")
 	case "status":
-		runScript("scripts/status.sh")
+		runScript("status.sh")
 	}
 }
 
@@ -80,8 +81,37 @@ func runDaemon(args []string) {
 	}
 }
 
-func runScript(path string) {
-	cmd := exec.Command("bash", path)
+// scriptPath finds a helper script. Installed releases keep scripts in
+// <prefix>/lib/kernel-relay/scripts next to /usr/local/bin/kernel-relay; a
+// source checkout keeps them in ../scripts relative to bin/kernel-relay.
+// Resolving against the executable keeps systemd's ExecStop working, whose
+// working directory is /.
+func scriptPath(name, executable string) string {
+	candidates := []string{}
+	if dir := os.Getenv("KERNEL_RELAY_SCRIPTS"); dir != "" {
+		candidates = append(candidates, filepath.Join(dir, name))
+	}
+	if executable != "" {
+		bin := filepath.Dir(executable)
+		candidates = append(candidates,
+			filepath.Join(bin, "..", "lib", "kernel-relay", "scripts", name),
+			filepath.Join(bin, "..", "scripts", name))
+	}
+	candidates = append(candidates, filepath.Join("scripts", name))
+	for _, candidate := range candidates {
+		if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
+			return candidate
+		}
+	}
+	return filepath.Join("scripts", name)
+}
+
+func runScript(name string) {
+	executable, _ := os.Executable()
+	if resolved, err := filepath.EvalSymlinks(executable); err == nil {
+		executable = resolved
+	}
+	cmd := exec.Command("bash", scriptPath(name, executable))
 	cmd.Stdout, cmd.Stderr, cmd.Stdin = os.Stdout, os.Stderr, os.Stdin
 	if err := cmd.Run(); err != nil {
 		fatal(err)

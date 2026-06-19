@@ -1,0 +1,47 @@
+# External-traffic benchmark workload: nginx on the host network so traffic
+# from the traffic generator reaches the workload without NAT. XDP and the
+# TCP acceptor then see the same 4-tuple. No CPU limit: sched_ext tasks are
+# not throttled by CFS bandwidth control, so a limit would bias the comparison.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kr-bench-nginx
+  namespace: kernel-relay
+data:
+  nginx.conf: |
+    worker_processes 8;
+    events { worker_connections 4096; }
+    http {
+      access_log off;
+      keepalive_requests 10000000;
+      keepalive_timeout 300s;
+      server {
+        listen 8080 reuseport;
+        location / { root /usr/share/nginx/html; }
+      }
+    }
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: kr-bench-nginx
+  namespace: kernel-relay
+  annotations:
+    kernel-relay.io/enabled: "true"
+spec:
+  hostNetwork: true
+  containers:
+    - name: nginx
+      image: nginx:1.27-alpine
+      resources:
+        requests:
+          cpu: "1"
+          memory: 128Mi
+      volumeMounts:
+        - name: conf
+          mountPath: /etc/nginx/nginx.conf
+          subPath: nginx.conf
+  volumes:
+    - name: conf
+      configMap:
+        name: kr-bench-nginx

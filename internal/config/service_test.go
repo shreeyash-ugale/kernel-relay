@@ -29,6 +29,25 @@ func TestLoadDaemonConfigEnablesConnectionAwareMode(t *testing.T) {
 	}
 }
 
+func TestLoadDaemonConfigDefaultsAndValidatesXDPModeAndPolicy(t *testing.T) {
+	cfg, err := Load(strings.NewReader("nodeName: worker-a\nxdpInterfaces: [eth0]\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.XDPMode != "generic" || cfg.HintPolicy != HintPolicySticky {
+		t.Fatalf("unexpected defaults: mode=%q policy=%q", cfg.XDPMode, cfg.HintPolicy)
+	}
+	cfg, err = Load(strings.NewReader("nodeName: worker-a\nxdpInterfaces: [eth0]\nxdpMode: native\nhintPolicy: idle\n"))
+	if err != nil || cfg.XDPMode != "native" || cfg.HintPolicy != HintPolicyIdle {
+		t.Fatalf("cfg=%#v err=%v", cfg, err)
+	}
+	for _, bad := range []string{"xdpMode: offload\n", "hintPolicy: random\n"} {
+		if _, err := Load(strings.NewReader("nodeName: worker-a\nxdpInterfaces: [eth0]\n" + bad)); err == nil {
+			t.Fatalf("expected validation error for %q", bad)
+		}
+	}
+}
+
 func TestDaemonConfigRejectsUnsafeMapRoot(t *testing.T) {
 	_, err := Load(strings.NewReader("nodeName: worker-a\nxdpInterfaces: [eth0]\nmapRoot: /tmp/maps\n"))
 	if err == nil || !strings.Contains(err.Error(), "mapRoot") {

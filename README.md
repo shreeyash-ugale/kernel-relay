@@ -92,6 +92,11 @@ SCX-Direct Kernel Relay reads `/etc/kernel-relay/config.yaml` by default.
 | `reportDir` | `/var/lib/kernel-relay/reports` | Benchmark evidence directory. |
 | `hintTTL` | `2ms` | Maximum age of a CPU hint. |
 | `cpuUtilizationThreshold` | `80` | Busy-CPU threshold for fallback placement. |
+| `xdpMode` | `generic` | `generic` (any device) or `native` (driver XDP, for example mlx5). |
+| `hintPolicy` | `sticky` | `sticky` keeps a worker on its receive CPU; `idle` moves it there only when that CPU is idle. |
+
+The service writes `hintTTL`, `cpuUtilizationThreshold`, `hintPolicy`, and the
+online CPU topology into the BPF maps before the scheduler starts.
 
 Use only interfaces approved by your operator. SCX-Direct Kernel Relay never attaches XDP to every interface or every Pod veth automatically.
 
@@ -145,20 +150,31 @@ and deletes the temporary Pods.
 See [benchmarking](docs/benchmarking.md) for the methodology and
 [benchmark results](docs/benchmark-results.md) for the validation scope.
 
-### Scoped connection-path result
+### Measured result
 
-The validated environment confirmed the complete connection-aware path: accepted
-flows were mapped to their worker, XDP emitted a worker hint, and only the
-fixture process entered `SCHED_EXT`. A persistent-connection validation run
-showed **+0.7% throughput** and **-16.7% CPU migrations**. It also confirmed
-reversible cleanup of the scheduler, XDP links, and pinned maps.
+On a two-VM testbed (16-vCPU DUT running nginx, separate traffic generator),
+one 30-second `wrk -t8 -c64` run per condition:
 
-At higher connection reuse and sustained CPU pressure, more wakeups belong to
-an already attributed worker. That increases the opportunity for the
-connection-aware policy to preserve locality. The expected benefit is
-workload-dependent: SCX-Direct Kernel Relay is designed to avoid needless placement
-changes for traffic-active workers, not to promise one fixed percentage across
-all applications or hardware.
+| | Requests/s | p99 | CPU busy |
+| --- | ---: | ---: | ---: |
+| EEVDF (no BPF) | 207.6k | 0.54 ms | 50.8% |
+| Original (generic XDP) | 117.4k | 20.4 ms | 32.1% |
+| Improved (native XDP, sticky) | 189.2k | 0.69 ms | 47.1% |
+
+The improved build is **+61% throughput and -97% p99 versus the original**,
+but still about 9% below EEVDF at peak.
+
+An experimental policy, `avoidrx` (scheduler flag `1 << 4`), places wakeups on
+idle CPUs that are not receiving Pod traffic instead of using the hint. It is
+benchmark-only (`bench/kr-condition.sh up new-native-avoidrx`), not a daemon
+`hintPolicy`. It is about 8% faster than the sticky policy and level with EEVDF at peak, equal at
+fixed load, and worse at p99 with 256 connections. It does not beat EEVDF. The gain comes from the scheduler
+fixes (work-conserving dispatch, wake-sync handling, native XDP), which stop
+workers piling onto the few receive CPUs. The connection-aware hint itself
+showed no measurable benefit on this host. Cleanup of the scheduler, XDP
+links, and pinned maps is reversible. See the
+[performance review](docs/performance-review.md) for methodology, equal-load
+results, and caveats.
 
 ## Development
 
