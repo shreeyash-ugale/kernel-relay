@@ -3,14 +3,20 @@ package daemon
 import (
 	"context"
 	"errors"
+	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 
+	"github.com/shreeyash-ugale/kernel-relay/internal/bpf"
 	"github.com/shreeyash-ugale/kernel-relay/internal/config"
+	"github.com/shreeyash-ugale/kernel-relay/internal/controller"
 	"github.com/shreeyash-ugale/kernel-relay/internal/host"
+	"github.com/shreeyash-ugale/kernel-relay/internal/k8s"
 	"github.com/shreeyash-ugale/kernel-relay/internal/metrics"
+	"github.com/shreeyash-ugale/kernel-relay/internal/sched"
 	"github.com/shreeyash-ugale/kernel-relay/internal/topology"
 )
 
@@ -46,7 +52,12 @@ func (s *Daemon) Run(ctx context.Context) error {
 		return err
 	}
 	s.metrics.SetSchedulerEnabled(true)
+	reconciler := s.newReconciler()
 	defer func() {
+		// Return workload tasks to SCHED_OTHER before the scheduler goes.
+		if err := reconciler.ReleaseAll(); err != nil {
+			log.Printf("release managed Pods: %v", err)
+		}
 		_ = s.host.Stop(context.Background())
 		s.metrics.SetSchedulerEnabled(false)
 		_ = os.RemoveAll(s.config.MapRoot)
@@ -56,17 +67,76 @@ func (s *Daemon) Run(ctx context.Context) error {
 		return err
 	}
 	server := &http.Server{Handler: s.metrics}
-	errorsCh := make(chan error, 1)
+	errorsCh := make(chan error, 2)
 	go func() { errorsCh <- server.Serve(listener) }()
+
+	client, err := controller.ClientFromKubeconfig(s.config.Kubeconfig)
+	if err != nil {
+		_ = server.Shutdown(context.Background())
+		return err
+	}
+	controllerCtx, stopController := context.WithCancel(ctx)
+	controllerDone := make(chan struct{})
+	go func() {
+		defer close(controllerDone)
+		pods := controller.Controller{NodeName: s.config.NodeName, Reconciler: reconciler, OnError: s.podError}
+		if err := pods.Run(controllerCtx, client); err != nil && controllerCtx.Err() == nil {
+			errorsCh <- fmt.Errorf("Pod controller: %w", err)
+		}
+	}()
+	defer func() {
+		// Stop event delivery before ReleaseAll runs.
+		stopController()
+		<-controllerDone
+	}()
+
 	select {
 	case <-ctx.Done():
 		return server.Shutdown(context.Background())
 	case err := <-errorsCh:
+		_ = server.Shutdown(context.Background())
 		if errors.Is(err, http.ErrServerClosed) {
 			return nil
 		}
 		return err
 	}
+}
+
+func (s *Daemon) newReconciler() *k8s.Reconciler {
+	return &k8s.Reconciler{
+		Resolver:        k8s.CgroupResolver{},
+		Maps:            bpf.PinnedPodIPMap{Root: s.config.MapRoot},
+		Policy:          sched.Setter{},
+		HostIPs:         func() ([]net.IP, error) { return interfaceIPv4(s.config.XDPInterfaces) },
+		OnManagedChange: s.metrics.SetManagedPods,
+	}
+}
+
+func (s *Daemon) podError(operation string, pod k8s.PodInfo, err error) {
+	s.metrics.IncFailure(operation + "_pod")
+	log.Printf("%s Pod %s/%s: %v", operation, pod.Namespace, pod.Name, err)
+}
+
+// interfaceIPv4 returns the IPv4 addresses on the XDP interfaces. A
+// hostNetwork Pod receives on these, whatever status.podIPs reports.
+func interfaceIPv4(names []string) ([]net.IP, error) {
+	var ips []net.IP
+	for _, name := range names {
+		iface, err := net.InterfaceByName(name)
+		if err != nil {
+			return nil, err
+		}
+		addrs, err := iface.Addrs()
+		if err != nil {
+			return nil, err
+		}
+		for _, addr := range addrs {
+			if prefix, ok := addr.(*net.IPNet); ok && prefix.IP.To4() != nil {
+				ips = append(ips, prefix.IP)
+			}
+		}
+	}
+	return ips, nil
 }
 
 // attachmentConfig translates the daemon configuration into host attachment

@@ -26,3 +26,22 @@ func TestPinnedIPv4MapWritesNetworkKeyAndWorkloadValue(t *testing.T) {
 		}
 	}
 }
+
+func TestPinnedLeafCgroupMapWritesCgroupKey(t *testing.T) {
+	runner := &recordingRunner{}
+	maps := PinnedPodIPMap{Root: "/sys/fs/bpf/kernel-relay", Executor: runner}
+	if err := maps.PutLeafCgroup(0x1234, 0x1234); err != nil {
+		t.Fatal(err)
+	}
+	want := "map update pinned /sys/fs/bpf/kernel-relay/leaf_cgroup_to_workload key hex 34 12 00 00 00 00 00 00 value hex 34 12 00 00 00 00 00 00"
+	if joined := strings.Join(runner.args, " "); joined != want {
+		t.Fatalf("args=%s\nwant %s", joined, want)
+	}
+	if err := maps.DeleteLeafCgroup(0x1234); err != nil {
+		t.Fatal(err)
+	}
+	want = "map delete pinned /sys/fs/bpf/kernel-relay/leaf_cgroup_to_workload key hex 34 12 00 00 00 00 00 00"
+	if joined := strings.Join(runner.args, " "); joined != want {
+		t.Fatalf("delete args=%s", joined)
+	}
+}
