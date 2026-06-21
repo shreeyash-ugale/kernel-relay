@@ -18,19 +18,27 @@ func TestReportStringIncludesFailures(t *testing.T) {
 	}
 }
 
-func TestCheckIsNonMutating(t *testing.T) {
-	r := RunChecks(context.Background(), config.DefaultBenchmarkConfig())
-	if len(r.Items) < 5 {
-		t.Fatalf("expected environment checks, got %d", len(r.Items))
+func TestCheckListsEachNIC(t *testing.T) {
+	cfg := config.DefaultDaemonConfig()
+	cfg.NICs = []config.NICConfig{{Name: "eth0"}, {Name: "eth1"}}
+	r := RunChecks(context.Background(), cfg)
+	var nics int
+	for _, item := range r.Items {
+		if strings.HasPrefix(item.Name, "nic ") {
+			nics++
+		}
+	}
+	if nics != 2 {
+		t.Fatalf("expected one check per NIC, got %d in %#v", nics, r.Items)
 	}
 }
 
-func TestKernelFeatureItemsReportMissingBTFAndSchedExt(t *testing.T) {
-	items := kernelFeatureItems(func(path string) bool { return false })
-	if len(items) != 2 || items[0].OK || items[1].OK {
-		t.Fatalf("unexpected feature items: %#v", items)
+func TestSchedExtIsRequiredOnlyInSchedMode(t *testing.T) {
+	missing := func(string) bool { return false }
+	if items := kernelFeatureItems(config.ModeCpuset, missing); len(items) != 1 || items[0].Name != "btf" || items[0].OK {
+		t.Fatalf("cpuset mode items: %#v", items)
 	}
-	if items[0].Name != "btf" || items[1].Name != "sched_ext" {
-		t.Fatalf("unexpected feature names: %#v", items)
+	if items := kernelFeatureItems(config.ModeSched, missing); len(items) != 2 || items[1].Name != "sched_ext" {
+		t.Fatalf("sched mode items: %#v", items)
 	}
 }

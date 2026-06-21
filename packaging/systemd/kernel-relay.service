@@ -1,12 +1,12 @@
 [Unit]
-Description=SCX-Direct Kernel Relay connection-aware Linux scheduler for Kubernetes nodes
+Description=kernel-relay: sizes NIC interrupt CPUs and keeps opted-in Pods off them
 After=network-online.target containerd.service
 Wants=network-online.target
 
 [Service]
 Type=simple
 User=root
-ExecStartPre=/usr/local/bin/kernel-relay check
+ExecStartPre=/usr/local/bin/kernel-relay check --config /etc/kernel-relay/config.yaml
 ExecStart=/usr/local/bin/kernel-relay daemon --config /etc/kernel-relay/config.yaml
 ExecStop=/usr/local/bin/kernel-relay cleanup
 Restart=on-failure

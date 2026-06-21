@@ -11,8 +11,14 @@ import (
 
 const MaxCPUs = 256
 
-// Discover reads online CPU and NUMA topology from sysfs. Utilization is
-// initialized to zero; the daemon refreshes it from its load sampler.
+// CPU is one logical CPU.
+type CPU struct {
+	ID       int
+	NUMANode int
+	Online   bool
+}
+
+// DiscoverCPUTopology reads CPU and NUMA topology from sysfs.
 func DiscoverCPUTopology(sysfsRoot string) ([]CPU, error) {
 	entries, err := os.ReadDir(filepath.Join(sysfsRoot, "cpu"))
 	if err != nil {
@@ -51,4 +57,21 @@ func DiscoverCPUTopology(sysfsRoot string) ([]CPU, error) {
 		return nil, fmt.Errorf("%d online CPUs exceeds supported maximum %d", len(cpus), MaxCPUs)
 	}
 	return cpus, nil
+}
+
+// NICNUMANode reads <root>/sys/class/net/<dev>/device/numa_node. A value of -1
+// (no NUMA information) becomes 0.
+func NICNUMANode(root, dev string) (int, error) {
+	raw, err := os.ReadFile(filepath.Join(root, "sys/class/net", dev, "device/numa_node"))
+	if err != nil {
+		return 0, fmt.Errorf("read %s NUMA node: %w", dev, err)
+	}
+	node, err := strconv.Atoi(strings.TrimSpace(string(raw)))
+	if err != nil {
+		return 0, fmt.Errorf("parse %s NUMA node: %w", dev, err)
+	}
+	if node < 0 {
+		node = 0
+	}
+	return node, nil
 }

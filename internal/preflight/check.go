@@ -1,3 +1,5 @@
+// Package preflight checks that a node can run the agent. Checks never
+// change host state.
 package preflight
 
 import (
@@ -30,27 +32,29 @@ func (r CheckReport) Passed() bool {
 	return true
 }
 
-func RunChecks(ctx context.Context, cfg config.BenchmarkConfig) CheckReport {
+// RunChecks reports whether this node meets the agent's requirements for cfg.
+func RunChecks(ctx context.Context, cfg config.DaemonConfig) CheckReport {
 	items := []CheckResult{
 		{Name: "os", OK: runtime.GOOS == "linux", Info: runtime.GOOS},
-		{Name: "privileged", OK: geteuid() == 0, Info: "root is required for BPF attachment"},
+		{Name: "privileged", OK: geteuid() == 0, Info: "root is required to move IRQs and write cgroups"},
+		{Name: "cgroup2", OK: fileExists("/sys/fs/cgroup/cgroup.controllers"), Info: "/sys/fs/cgroup"},
 	}
-	for _, command := range []string{"bpftool", "clang", "ip", "kubectl"} {
-		path, err := exec.LookPath(command)
-		items = append(items, CheckResult{Name: command, OK: err == nil, Info: pathOrError(path, err)})
+	items = append(items, kernelFeatureItems(cfg.Mode, fileExists)...)
+	for _, nic := range cfg.NICs {
+		items = append(items, CheckResult{Name: "nic " + nic.Name, OK: directoryExists("/sys/class/net/" + nic.Name), Info: "/sys/class/net/" + nic.Name})
 	}
-	items = append(items, kernelFeatureItems(fileExists)...)
-	items = append(items, CheckResult{Name: "bpffs", OK: directoryExists(cfg.MapDir) || directoryExists("/sys/fs/bpf"), Info: cfg.MapDir})
-	items = append(items, commandCheck(ctx, "k3s", "--version"))
 	items = append(items, commandCheck(ctx, "uname", "-r"))
 	return CheckReport{Items: items}
 }
 
-func kernelFeatureItems(exists func(string) bool) []CheckResult {
-	return []CheckResult{
-		{Name: "btf", OK: exists("/sys/kernel/btf/vmlinux"), Info: "/sys/kernel/btf/vmlinux"},
-		{Name: "sched_ext", OK: exists("/sys/kernel/sched_ext/state"), Info: "/sys/kernel/sched_ext/state"},
+// kernelFeatureItems: BTF is needed by the meter in every mode; sched_ext
+// only in sched mode.
+func kernelFeatureItems(mode string, exists func(string) bool) []CheckResult {
+	items := []CheckResult{{Name: "btf", OK: exists("/sys/kernel/btf/vmlinux"), Info: "/sys/kernel/btf/vmlinux"}}
+	if mode == config.ModeSched {
+		items = append(items, CheckResult{Name: "sched_ext", OK: exists("/sys/kernel/sched_ext/state"), Info: "/sys/kernel/sched_ext/state"})
 	}
+	return items
 }
 
 func (r CheckReport) String() string {
@@ -70,19 +74,11 @@ func commandCheck(ctx context.Context, name string, args ...string) CheckResult 
 	if err != nil {
 		return CheckResult{Name: name, Info: err.Error()}
 	}
-	cmd := exec.CommandContext(ctx, path, args...)
-	out, err := cmd.Output()
+	out, err := exec.CommandContext(ctx, path, args...).Output()
 	if err != nil {
 		return CheckResult{Name: name, Info: err.Error()}
 	}
 	return CheckResult{Name: name, OK: true, Info: strings.TrimSpace(string(out))}
-}
-
-func pathOrError(path string, err error) string {
-	if err != nil {
-		return err.Error()
-	}
-	return path
 }
 
 func directoryExists(path string) bool {

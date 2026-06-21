@@ -1,18 +1,38 @@
-# SCX-Direct Kernel Relay node service configuration.
+# kernel-relay node agent configuration.
+# It sizes the set of CPUs that take NIC queue interrupts to the measured
+# network load and keeps opted-in Pods (annotation kernel-relay.io/enabled)
+# off those CPUs.
 nodeName: worker-a
-xdpInterfaces:
-  - eth0
-kubeconfig: /etc/kubernetes/kubelet.conf
-criEndpoint: unix:///run/containerd/containerd.sock
+kubeconfig: /etc/kubernetes/kubelet.conf    # k3s: /etc/rancher/k3s/k3s.yaml
+# cpuset: IRQ affinity + cgroup cpusets. sched: IRQ affinity + sched_ext scheduler.
+mode: cpuset
+nics:
+  - name: eth0
+    # queuePattern: "comp|TxRx"   # regexp over /proc/interrupts labels
+    # irqs: [78, 79, 80, 81, 82]  # explicit list instead of discovery
+sizer:
+  targetUtil: 0.85       # wanted average network busy per IRQ CPU
+  growAbove: 0.90        # any IRQ CPU above this for growAfter adds a CPU
+  growAfter: 2s
+  shrinkMargin: 0.15     # shrink when one fewer CPU would sit below targetUtil - margin
+  shrinkAfter: 30s
+  minDwell: 10s          # minimum time between changes
+  moveImbalance: 0.20
+  minNet: 1
+  maxNet: 0              # 0 = number of queues
+others:
+  policy: share          # share | confine (keep other Pods on IRQ CPUs + sharedCPUs)
+  sharedCPUs: 0
+sched:
+  spillToNet: false
+  sliceUs: 5000
+meter: auto              # auto | bpf | proc (proc only with CONFIG_IRQ_TIME_ACCOUNTING)
+# CPU time each NIC interrupt costs outside its handler, which the kernel cannot
+# see (interrupt delivery: VM exits in a guest). 0 on bare metal; fit it with
+# kernel-relay-probe (FIT line) or bench/v1-meter.sh.
+meterIRQCost: 0s
+tick: 1s
 mapRoot: /sys/fs/bpf/kernel-relay
-metricsAddress: 127.0.0.1:9464
-reportDir: /var/lib/kernel-relay/reports
 assetDir: /usr/local/lib/kernel-relay
-hintTTL: 2ms
-cpuUtilizationThreshold: 80
-connectionAware: false
-# generic works on any device; native needs driver XDP support (for example mlx5).
-xdpMode: generic
-# sticky keeps a worker on its receive CPU below the threshold; idle moves a
-# worker to its receive CPU only when that CPU is idle.
-hintPolicy: sticky
+stateDir: /var/lib/kernel-relay
+metricsAddress: 127.0.0.1:9464

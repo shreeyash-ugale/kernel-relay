@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
+# Show where NIC queue interrupts are placed.
 set -euo pipefail
 
-map_dir="${MAP_DIR:-/sys/fs/bpf/kernel-relay}"
-printf 'scheduler_state=%s\n' "$(cat /sys/kernel/sched_ext/state 2>/dev/null || echo unavailable)"
-printf 'maps=%s\n' "$([[ -d "$map_dir" ]] && echo present || echo clean)"
-echo 'xdp:'
-bpftool net show 2>/dev/null || true
-echo 'pods:'
-kubectl -n kernel-relay get pods 2>/dev/null || true
+echo 'nic_queue_irqs:'
+grep -E 'comp|TxRx|Tx-Rx|input|output' /proc/interrupts 2>/dev/null | while read -r line; do
+  irq="${line%%:*}"
+  irq="${irq// /}"
+  printf '  irq %s -> cpus %s  %s\n' "$irq" "$(cat "/proc/irq/$irq/smp_affinity_list" 2>/dev/null)" "${line##* }"
+done

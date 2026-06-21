@@ -28,15 +28,15 @@ func main() {
 	case "version":
 		fmt.Println(version)
 	case "check":
-		report := preflight.RunChecks(context.Background(), config.DefaultBenchmarkConfig())
+		report := preflight.RunChecks(context.Background(), loadConfig("check", os.Args[2:]))
 		fmt.Print(report.String())
 		if !report.Passed() {
 			os.Exit(1)
 		}
+	case "plan":
+		runPlan(os.Args[2:])
 	case "daemon":
-		runDaemon(os.Args[2:])
-	case "benchmark":
-		runScript("run-benchmark.sh")
+		runDaemon(loadConfig("daemon", os.Args[2:]))
 	case "cleanup":
 		runScript("cleanup.sh")
 	case "status":
@@ -46,22 +46,28 @@ func main() {
 
 func parseCommand(args []string) (string, error) {
 	if len(args) == 0 {
-		return "", errors.New("usage: kernel-relay {daemon|check|status|benchmark|cleanup|version}")
+		return "", errors.New("usage: kernel-relay {daemon|plan|check|status|cleanup|version}")
 	}
 	command := args[0]
 	switch command {
-	case "daemon", "check", "status", "benchmark", "cleanup", "version":
+	case "daemon", "plan", "check", "status", "cleanup", "version":
 		return command, nil
 	default:
 		return "", fmt.Errorf("unknown command %q", command)
 	}
 }
 
-func runDaemon(args []string) {
-	flags := flag.NewFlagSet("daemon", flag.ExitOnError)
+// loadConfig parses the --config flag of a subcommand and loads that file.
+func loadConfig(command string, args []string) config.DaemonConfig {
+	flags := flag.NewFlagSet(command, flag.ExitOnError)
 	configPath := flags.String("config", "/etc/kernel-relay/config.yaml", "daemon configuration path")
 	_ = flags.Parse(args)
-	file, err := os.Open(*configPath)
+	return loadConfigFile(*configPath)
+}
+
+// loadConfigFile loads and validates a configuration file, or exits.
+func loadConfigFile(path string) config.DaemonConfig {
+	file, err := os.Open(path)
 	if err != nil {
 		fatal(err)
 	}
@@ -70,6 +76,10 @@ func runDaemon(args []string) {
 	if err != nil {
 		fatal(err)
 	}
+	return cfg
+}
+
+func runDaemon(cfg config.DaemonConfig) {
 	service, err := daemon.New(cfg)
 	if err != nil {
 		fatal(err)

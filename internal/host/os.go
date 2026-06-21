@@ -1,3 +1,5 @@
+// Package host runs host commands and long-lived helper processes, such as
+// the Stage 2 scheduler loader.
 package host
 
 import (
@@ -6,6 +8,15 @@ import (
 	"os/exec"
 	"syscall"
 )
+
+// Process is a started helper that can be stopped.
+type Process interface{ Stop(context.Context) error }
+
+// CommandExecutor runs short commands and starts long-lived ones.
+type CommandExecutor interface {
+	Run(context.Context, string, ...string) ([]byte, error)
+	Start(context.Context, string, ...string) (Process, error)
+}
 
 type OSCommandExecutor struct{}
 
@@ -27,6 +38,7 @@ func (OSCommandExecutor) Start(_ context.Context, name string, args ...string) (
 
 type commandProcess struct{ cmd *exec.Cmd }
 
+// Stop sends SIGINT and waits; it kills the process if ctx ends first.
 func (p commandProcess) Stop(ctx context.Context) error {
 	if p.cmd.Process == nil {
 		return nil

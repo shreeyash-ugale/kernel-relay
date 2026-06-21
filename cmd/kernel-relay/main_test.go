@@ -22,7 +22,7 @@ func TestScriptPathPrefersInstalledLibraryDirectory(t *testing.T) {
 }
 
 func TestParseCommandAcceptsProductionCommands(t *testing.T) {
-	for _, command := range []string{"daemon", "check", "status", "benchmark", "cleanup", "version"} {
+	for _, command := range []string{"daemon", "plan", "check", "status", "cleanup", "version"} {
 		if _, err := parseCommand([]string{command}); err != nil {
 			t.Fatalf("%s: %v", command, err)
 		}
@@ -30,7 +30,9 @@ func TestParseCommandAcceptsProductionCommands(t *testing.T) {
 }
 
 func TestParseCommandRejectsUnknownCommand(t *testing.T) {
-	if _, err := parseCommand([]string{"unknown"}); err == nil {
-		t.Fatal("expected unknown command error")
+	for _, command := range []string{"unknown", "benchmark"} {
+		if _, err := parseCommand([]string{command}); err == nil {
+			t.Fatalf("expected unknown command error for %q", command)
+		}
 	}
 }

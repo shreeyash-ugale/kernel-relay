@@ -9,24 +9,16 @@ import (
 
 // Registry exposes the stable Prometheus surface for the node service.
 type Registry struct {
-	mu               sync.RWMutex
-	schedulerEnabled bool
-	managedPods      int
-	hints            map[string]uint64
-	failures         map[string]uint64
+	mu          sync.RWMutex
+	managedPods int
+	failures    map[string]uint64
 }
 
 func New() *Registry {
-	return &Registry{hints: make(map[string]uint64), failures: make(map[string]uint64)}
+	return &Registry{failures: make(map[string]uint64)}
 }
 
-func (r *Registry) SetSchedulerEnabled(enabled bool) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.schedulerEnabled = enabled
-}
 func (r *Registry) SetManagedPods(count int) { r.mu.Lock(); defer r.mu.Unlock(); r.managedPods = count }
-func (r *Registry) IncHint(result string)    { r.mu.Lock(); defer r.mu.Unlock(); r.hints[result]++ }
 func (r *Registry) IncFailure(operation string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -37,13 +29,7 @@ func (r *Registry) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4")
-	value := 0
-	if r.schedulerEnabled {
-		value = 1
-	}
-	fmt.Fprintf(w, "kernel_relay_scheduler_enabled %d\n", value)
 	fmt.Fprintf(w, "kernel_relay_managed_pods %d\n", r.managedPods)
-	writeCounters(w, "kernel_relay_hints_total", "result", r.hints)
 	writeCounters(w, "kernel_relay_failures_total", "operation", r.failures)
 }
 

@@ -1,7 +1,6 @@
 # External-traffic benchmark workload: nginx on the host network so traffic
-# from the traffic generator reaches the workload without NAT. XDP and the
-# TCP acceptor then see the same 4-tuple. No CPU limit: sched_ext tasks are
-# not throttled by CFS bandwidth control, so a limit would bias the comparison.
+# from the traffic generator reaches the workload without NAT.
+# No CPU limit: a limit would cap the workload and mask the effect of IRQ placement.
 apiVersion: v1
 kind: ConfigMap
 metadata:

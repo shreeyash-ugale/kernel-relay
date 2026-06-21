@@ -2,55 +2,85 @@ package daemon
 
 import (
 	"context"
-	"path/filepath"
+	"errors"
+	"io"
+	"net/http"
+	"strings"
 	"testing"
 	"time"
 
+	"k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/kubernetes/fake"
+
 	"github.com/shreeyash-ugale/kernel-relay/internal/config"
-	"github.com/shreeyash-ugale/kernel-relay/internal/host"
-	"github.com/shreeyash-ugale/kernel-relay/internal/topology"
 )
 
+func testConfig() config.DaemonConfig {
+	cfg := config.DefaultDaemonConfig()
+	cfg.NodeName = "worker-a"
+	cfg.NICs = []config.NICConfig{{Name: "eth0"}}
+	cfg.MetricsAddress = "127.0.0.1:0"
+	return cfg
+}
+
 func TestNewRejectsInvalidConfig(t *testing.T) {
-	_, err := New(config.DaemonConfig{})
-	if err == nil {
+	if _, err := New(config.DaemonConfig{}); err == nil {
 		t.Fatal("expected configuration error")
 	}
 }
 
-func TestAttachmentConfigCarriesSchedulerSettings(t *testing.T) {
-	cfg := config.DefaultDaemonConfig()
-	cfg.XDPInterfaces = []string{"enp7s0"}
-	cfg.XDPMode = "native"
-	cfg.HintPolicy = config.HintPolicyIdle
-	cfg.HintTTL = 3 * time.Millisecond
-	cfg.CPUUtilizationThreshold = 70
-	got := attachmentConfig(cfg, []topology.CPU{{ID: 0, Online: true}, {ID: 1, NUMANode: 1}})
-	if got.XDPMode != "native" || got.HintTTL != 3*time.Millisecond || got.UtilizationThreshold != 70 {
-		t.Fatalf("unexpected attachment config: %#v", got)
-	}
-	if got.Flags&host.FlagIdleHint == 0 {
-		t.Fatal("idle hint policy did not set FlagIdleHint")
-	}
-	if len(got.CPUs) != 2 || !got.CPUs[0].Online || got.CPUs[1].Online || got.CPUs[1].NUMANode != 1 {
-		t.Fatalf("unexpected CPU policies: %#v", got.CPUs)
-	}
-	if got.AcceptorObject != filepath.Join(cfg.AssetDir, "acceptor.bpf.o") {
-		t.Fatalf("acceptor object=%s", got.AcceptorObject)
-	}
-}
-
 func TestRunStopsWhenContextCancelled(t *testing.T) {
-	cfg := config.DefaultDaemonConfig()
-	cfg.NodeName = "worker-a"
-	cfg.XDPInterfaces = []string{"eth0"}
-	service, err := New(cfg)
+	d, err := New(testConfig())
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := service.Run(ctx); err != nil {
+	if err := d.Run(ctx); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRunReturnsKubeconfigError(t *testing.T) {
+	d, err := New(testConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.newClient = func(string) (kubernetes.Interface, error) { return nil, errors.New("no kubeconfig") }
+	if err := d.Run(context.Background()); err == nil || !strings.Contains(err.Error(), "no kubeconfig") {
+		t.Fatalf("err=%v", err)
+	}
+}
+
+func TestRunServesMetricsUntilCancelled(t *testing.T) {
+	cfg := testConfig()
+	cfg.MetricsAddress = "127.0.0.1:19464"
+	d, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.newClient = func(string) (kubernetes.Interface, error) { return fake.NewSimpleClientset(), nil }
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- d.Run(ctx) }()
+
+	var body string
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		resp, err := http.Get("http://" + cfg.MetricsAddress + "/metrics")
+		if err == nil {
+			raw, _ := io.ReadAll(resp.Body)
+			resp.Body.Close()
+			body = string(raw)
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if !strings.Contains(body, "kernel_relay_managed_pods 0") {
+		t.Fatalf("metrics body=%q", body)
+	}
+	cancel()
+	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
 }

@@ -11,8 +11,8 @@ import (
 	"strings"
 )
 
-// LeafCgroup is one container's cgroup-v2 directory. sched_ext and the TCP
-// acceptor see a task's leaf cgroup, so its inode is the ID the BPF maps use.
+// LeafCgroup is one container's cgroup-v2 directory. Its inode is the ID the
+// kernel reports for tasks in that cgroup.
 type LeafCgroup struct {
 	Path string
 	ID   uint64
@@ -31,7 +31,7 @@ type CgroupResolver struct {
 
 func (r CgroupResolver) LeafCgroups(ctx context.Context, pod PodInfo) ([]LeafCgroup, error) {
 	if len(pod.ContainerIDs) == 0 {
-		return nil, fmt.Errorf("Pod %s/%s has no running containers", pod.Namespace, pod.Name)
+		return nil, fmt.Errorf("no running containers in Pod %s/%s", pod.Namespace, pod.Name)
 	}
 	root := r.Root
 	if root == "" {
@@ -64,7 +64,7 @@ func (r CgroupResolver) LeafCgroups(ctx context.Context, pod PodInfo) ([]LeafCgr
 // systemd driver replaces dashes with underscores, cgroupfs keeps them.
 func findPodDir(ctx context.Context, root, podUID string) (string, error) {
 	if podUID == "" {
-		return "", fmt.Errorf("Pod UID is required")
+		return "", fmt.Errorf("pod UID is required")
 	}
 	uid := strings.ToLower(podUID)
 	names := []string{"pod" + uid, "pod" + strings.ReplaceAll(uid, "-", "_")}
@@ -140,22 +140,12 @@ func inodeCgroupID(path string) (uint64, error) {
 	return id, nil
 }
 
-// ResolveProcessCgroupID returns the unified cgroup-v2 ID of the leaf cgroup
-// that contains a workload process. sched_ext uses this identity for tasks;
-// the parent Pod slice inode must not be used for scheduler hint lookup.
-func ResolveProcessCgroupID(pid int) (uint64, error) {
-	if pid <= 0 {
-		return 0, fmt.Errorf("process PID is required")
+// PodCgroup returns the Pod-level cgroup directory (the parent of the
+// container leaves) for a Pod UID.
+func (r CgroupResolver) PodCgroup(ctx context.Context, podUID string) (string, error) {
+	root := r.Root
+	if root == "" {
+		root = "/sys/fs/cgroup"
 	}
-	content, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "cgroup"))
-	if err != nil {
-		return 0, fmt.Errorf("read process cgroup: %w", err)
-	}
-	for _, line := range strings.Split(strings.TrimSpace(string(content)), "\n") {
-		parts := strings.SplitN(line, ":", 3)
-		if len(parts) == 3 && parts[0] == "0" && parts[1] == "" {
-			return inodeCgroupID(filepath.Join("/sys/fs/cgroup", parts[2]))
-		}
-	}
-	return 0, fmt.Errorf("no unified cgroup-v2 entry found for PID %d", pid)
+	return findPodDir(ctx, root, podUID)
 }

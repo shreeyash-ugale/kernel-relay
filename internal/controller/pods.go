@@ -22,7 +22,7 @@ type PodSynchronizer interface {
 }
 
 // DefaultResyncPeriod re-runs SyncPod for every Pod on this interval. A resync
-// moves tasks forked since the last sync into SCHED_EXT and retries Pods whose
+// picks up containers started since the last sync and retries Pods whose
 // earlier sync failed.
 const DefaultResyncPeriod = 15 * time.Second
 
