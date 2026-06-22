@@ -1,30 +1,32 @@
-# SCX-Direct Kernel Relay design rationale
+# Design rationale
 
-Network receive processing places packet data near the CPU handling ingress.
-SCX-Direct Kernel Relay records that CPU in XDP, maps destination Pod IP addresses to
-leaf cgroup-v2 identities, and consumes fresh hints through sched_ext during
-task placement.
+When a NIC has fewer queues than the node has CPUs, all of its interrupt and
+softirq work lands on a few CPUs. The kernel scheduler places application
+threads on those same CPUs, so each packet burst delays them. Moving the
+interrupts onto a smaller, dedicated set of CPUs, and keeping the workload off
+it, removes that contention.
 
-The policy keeps hints short-lived, uses explicit workload opt-in, rejects overloaded targets, and selects a low-load CPU in the same NUMA node before using the scheduler default.
+The set must be sized to the load. Too small and packets queue; too large and
+CPUs sit idle that the workload could use. Kernel Relay therefore measures
+network CPU time per CPU and resizes the set as load changes.
+
+## Why not steer threads to their receive CPU
+
+The first design did that: XDP recorded the receive CPU of each flow and a
+sched_ext policy placed the accepting worker there. It did not help. A worker
+serves many connections that receive-side scaling spreads over several CPUs, so
+the hint flips constantly, and with few queues the receive CPUs are the scarcest
+resource. See the [performance review](performance-review.md).
 
 ## Trade-offs
 
-SCX-Direct Kernel Relay trades generality for a focused node-local policy. It requires a
-Linux host with sched_ext, BTF, cgroup v2, generic XDP, and root-level
-capabilities. It is not portable to every Kubernetes node or operating system.
-
-The service adds BPF maps, a sched_ext policy, and XDP attachments to the host.
-Those components consume kernel resources and increase the operational surface
-that an administrator must monitor and clean up during upgrades or failures.
-
-The policy uses recent network receive CPU as a placement preference. Fresh
-hints record a completed XDP-to-scheduler handoff.
-
-The two-millisecond hint lifetime reduces the chance of using old information,
-but it can discard useful locality for workloads that wake later. The
-same-NUMA fallback preserves memory locality where possible, but it may choose
-a different CPU than the kernel would have selected without SCX-Direct Kernel Relay.
-
-The benchmark measures a workload pattern on one validated node. Operators
-should repeat the documented protocol under their own workload and capacity
-conditions before deployment.
+- Dedicating CPUs to interrupts removes them from the workload. At low load the
+  sizer keeps the set small; at peak it gives the workload less CPU than the
+  default placement would.
+- A neighbor workload that is confined to the interrupt CPUs gets lower
+  latency for the protected Pods and loses throughput itself. The default,
+  `others.policy: share`, does not confine neighbors.
+- Measuring network time needs BPF tracepoints, or a kernel built with
+  `CONFIG_IRQ_TIME_ACCOUNTING`. In a VM the meter also needs `meterIRQCost`.
+- The result comes from one VM testbed. Repeat the measurement on your own
+  nodes before relying on it.

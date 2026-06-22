@@ -1,47 +1,48 @@
-# SCX-Direct Kernel Relay architecture
+# Architecture
 
-SCX-Direct Kernel Relay is a Linux node scheduling service that uses the recent network
-receive CPU as a short-lived scheduling hint for the exact worker that
-accepted an opt-in TCP connection. Hints use a two-millisecond TTL and guide
-only that worker through sched_ext.
+Kernel Relay sizes the set of CPUs that take NIC queue interrupts to the
+measured network load, and keeps opted-in Pods off them.
 
 ```mermaid
 flowchart LR
-  Client[Client Pod] -->|HTTP/TCP ingress| XDP[XDP informant]
-  Accept[TCP accept hook] -->|flow to worker| FlowMap[flow_to_worker]
-  XDP -->|IPv4/TCP tuple| FlowMap
-  XDP -->|CPU timestamp sequence| HintMap[worker_hints]
-  Task[Accepted worker wakeup] --> SCX[sched_ext consumer]
-  HintMap --> SCX
-  SCX -->|select CPU or default fallback| Kernel[Linux scheduler dispatch]
-  SCX --> Stats[scheduler stats and events]
+  IRQ[irq_handler_entry/exit, softirq tracepoints] --> BPF[meter.bpf.c]
+  BPF -->|per-CPU network time| Meter[internal/meter]
+  Proc[/proc/stat/] -.->|proc source| Meter
+  Meter --> Sizer[internal/sizer]
+  Counts[per-IRQ counts] --> Sizer
+  Sizer --> Plan[Plan]
+  Pods[Pod informer] --> Registry[internal/k8s Registry]
+  Registry --> Daemon[daemon]
+  Plan --> Daemon
+  Daemon --> Metrics[Prometheus]
 ```
 
 ## Components
 
 | Component | Responsibility |
 | --- | --- |
-| Go CLI | Performs non-mutating preflight checks and exposes lifecycle commands: `daemon`, `check`, `status`, `benchmark`, `cleanup`, and `version`. |
-| Kubernetes adapter | Resolves Pod identity, IPv4 addresses, host-side veth peers, and cgroup-v2 IDs. The BPF mapping uses the leaf container cgroup inode, not the parent Pod slice. |
-| TCP acceptor | Uses a CO-RE fexit hook on `inet_csk_accept` to map an IPv4/TCP flow to the accepting leaf-cgroup/TGID worker key. |
-| XDP informant | Attaches in generic mode to an approved interface. For a mapped IPv4/TCP flow, it writes the receive CPU, timestamp, and sequence to that worker's bounded LRU hint map, then returns `XDP_PASS`. |
-| sched_ext consumer | Reads the task's leaf-cgroup/TGID key and accepts only its fresh hint (two-millisecond TTL). It operates in partial-switch mode, so only explicitly opted-in workload processes enter `SCHED_EXT`; missing, stale, invalid, or cross-CPU hints retain the default scheduler choice. |
-| C loader | Reuses pinned maps, loads the sched_ext struct_ops program, keeps it registered until SIGINT or SIGTERM, and unregisters it on exit. |
-| Benchmark runner | Captures paired default-scheduler and sched_ext samples, preserves raw perf output, emits CSV/JSON summaries, and removes XDP, pinned maps, and test Pods through an exit trap. |
+| `cmd/kernel-relay` | CLI: `daemon`, `plan`, `check`, `status`, `cleanup`, `version`. |
+| `internal/nic` | Finds a NIC's queue IRQs from `/sys/class/net/<dev>/device/msi_irqs` and `/sys/kernel/irq/<n>/actions`, and reads per-CPU interrupt counts. |
+| `internal/irq` | Saves and restores IRQ affinity; detects irqbalance. |
+| `bpf/meter.bpf.c`, `internal/meter` | Counts network time per CPU: the time spent in NIC hard interrupts and in network softirq. Samples 1 in 16 sections to keep overhead below 1% of one CPU. `meterIRQCost` adds the interrupt-delivery cost the kernel cannot see in a VM. A `proc` source reads `/proc/stat` where `CONFIG_IRQ_TIME_ACCOUNTING` is set. |
+| `internal/sizer` | Pure decision function: from per-CPU load and per-queue interrupt shares it returns how many CPUs should take interrupts, which ones, and which queue goes to which. It grows fast, shrinks slowly, and enforces a minimum dwell time between changes. Queue placement is sticky, so queues move only when the imbalance exceeds `moveImbalance`. |
+| `internal/topology` | Online CPUs, NUMA nodes and the NIC's NUMA node. |
+| `internal/k8s`, `internal/controller` | Node-scoped Pod informer and a registry of opted-in Pods and their leaf container cgroups. |
+| `internal/daemon` | Runs the informer and serves metrics. |
+| `internal/metrics`, `internal/preflight` | Prometheus text metrics; non-mutating node checks. |
+| `cmd/kernel-relay-probe` | Calibration tool: runs idle-priority spinners to measure true free CPU, and fits `meterIRQCost`. |
 
 ## Safety boundaries
 
-- Generic XDP is attached only after sched_ext is enabled. If scheduler setup fails, the exit trap detaches XDP and removes test state.
-- The benchmark refuses a `MAP_DIR` outside `/sys/fs/bpf/kernel-relay` to prevent an accidental broad deletion.
-- The runner discovers the client host veth dynamically from the container network namespace. Do not hard-code veth names.
-- Reports distinguish unsupported perf events from zero counts. Event names are part of the experiment configuration.
-- Cleanup restores the normal scheduler. Verify it with `sudo kernel-relay status`.
+- `plan` never writes IRQ affinity or cgroups.
+- The meter's BPF programs only read tracepoint data and update per-CPU maps.
+- Pinned maps live under `mapRoot` (default `/sys/fs/bpf/kernel-relay`);
+  `cleanup` removes that directory and nothing else.
+- Opt-in is explicit, by Pod annotation.
 
-## Operational flow
+## Not yet implemented
 
-1. Run preflight and build the BPF objects and loader.
-2. Deploy the fixture and client Pods, resolve the leaf fixture cgroup and client veth.
-3. Measure the baseline with the default scheduler and identical request traffic.
-4. Pin shared maps, register sched_ext, confirm it is enabled, then attach XDP.
-5. Measure the enabled run and save raw perf data, BPF hint data, stats, CSV, and JSON.
-6. Detach XDP, unregister sched_ext, remove pinned maps and test Pods, then audit the clean state.
+Applying a plan: writing IRQ affinity for the chosen queues, creating the
+cgroup cpusets that keep opted-in Pods off the IRQ CPUs, and restoring the
+original state on shutdown. The `mode: sched` setting, a full-switch scheduler
+variant, is reserved and not implemented.
